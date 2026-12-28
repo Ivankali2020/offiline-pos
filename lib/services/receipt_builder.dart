@@ -103,7 +103,8 @@ ThermalReceiptWidget buildPurchaseReceipt(
         ReceiptItem(
           name: item.productName ?? 'Product #${item.productId}',
           variant: item.variantName?.trim(),
-          quantity: item.quantity,
+          quantity: item.invoiceQuantity,
+          unit: item.unitName,
           unitPrice: item.costPrice,
           lineTotal: item.totalCost,
         ),

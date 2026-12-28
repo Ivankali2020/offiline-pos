@@ -292,9 +292,18 @@ class _ItemRow extends StatelessWidget {
             children: [
               Text(item.label, style: AppText.strong),
               Text(
-                '${item.quantity} × ${formatMoney(item.costPrice)}',
+                formatPricedQuantity(
+                  item.invoiceQuantity,
+                  item.costPrice,
+                  item.unitName,
+                ),
                 style: AppText.detail,
               ),
+              if (item.isInBiggerUnit)
+                Text(
+                  '= ${formatNumber(item.quantity)} ${item.baseUnitName ?? ''}',
+                  style: AppText.detail,
+                ),
               if (sellPrice > 0)
                 Text(
                   '${'sell_price'.tr} ${formatMoney(sellPrice)}',

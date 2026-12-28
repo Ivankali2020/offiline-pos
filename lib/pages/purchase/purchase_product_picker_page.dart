@@ -1,6 +1,9 @@
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
+import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/product_unit.dart';
+import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/pages/purchase/purchase_line_form.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -44,7 +47,10 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
       if (variant == null || !mounted) return;
     }
 
+    final units = _products.unitsOf(product);
     final picked = _cart.find(product, variant);
+    final unit = picked == null ? await _usualUnit(units) : null;
+    if (!mounted) return;
     final variantName = variant?.name?.trim() ?? '';
     final line = await PurchaseLineForm.show(
       context,
@@ -52,13 +58,31 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
           ? product.name
           : '${product.name} · $variantName',
       isNew: picked == null,
-      line: (
-        quantity: picked?.quantity ?? 1,
-        costPrice: picked?.costPrice ?? variant?.buyPrice ?? product.buyPrice,
-        sellPrice: picked?.sellPrice ?? variant?.sellPrice ?? product.sellPrice,
-      ),
+      units: units,
+      line: picked == null
+          ? _newLine(product, variant, unit)
+          : _cart.lineOf(picked),
     );
     if (line != null) _cart.setProduct(product, variant, line);
+  }
+
+  /// The unit of the last purchase, or the biggest one the first time.
+  Future<ProductUnit?> _usualUnit(List<ProductUnit> units) async {
+    if (units.isEmpty) return null;
+    final id = await Get.find<PurchaseController>().findLastUnitId(
+      units.first.productId,
+    );
+    return units.firstWhereOrNull((unit) => unit.unitId == id) ?? units.last;
+  }
+
+  PurchaseLine _newLine(Product product, Variant? variant, ProductUnit? unit) {
+    final cost = variant?.buyPrice ?? product.buyPrice;
+    return (
+      unit: unit,
+      quantity: 1,
+      costPrice: cost * (unit?.conversionRate ?? 1),
+      sellPrice: unit?.sellingPrice ?? variant?.sellPrice ?? product.sellPrice,
+    );
   }
 
   @override

@@ -1,19 +1,38 @@
-/// What is typed in for one line of a purchase.
-typedef PurchaseLine = ({int quantity, double costPrice, double sellPrice});
+import 'package:abpos/models/product_unit.dart';
+
+/// What is typed in for one line of a purchase. The quantity and the prices are
+/// for [unit], which is null for a product without units.
+typedef PurchaseLine = ({
+  ProductUnit? unit,
+  int quantity,
+  double costPrice,
+  double sellPrice,
+});
 
 class PurchaseProduct {
   final int? id;
   final int purchaseId;
   final int productId;
   final int? variantId;
+
+  /// What is added to the stock, in base units.
   final int quantity;
+
+  /// The price of one [purchaseUnitId], as on the invoice.
   final double costPrice;
   final double? sellPrice;
   final double totalCost;
+
+  /// The unit and the quantity on the invoice, `5` and `Box`. Both are null for
+  /// a product without units.
+  final int? purchaseUnitId;
+  final int? purchaseQty;
   final String? createdAt;
   final String? updatedAt;
   final String? productName;
   final String? variantName;
+  final String? unitName;
+  final String? baseUnitName;
 
   PurchaseProduct({
     this.id,
@@ -24,11 +43,21 @@ class PurchaseProduct {
     required this.costPrice,
     this.sellPrice,
     required this.totalCost,
+    this.purchaseUnitId,
+    this.purchaseQty,
     this.createdAt,
     this.updatedAt,
     this.productName,
     this.variantName,
+    this.unitName,
+    this.baseUnitName,
   });
+
+  /// The quantity on the invoice: 5 for 5 boxes, however many tablets they hold.
+  int get invoiceQuantity => purchaseQty ?? quantity;
+
+  /// Whether the invoice counts in a unit bigger than the stock does.
+  bool get isInBiggerUnit => invoiceQuantity != quantity;
 
   /// `T-shirt`, or `T-shirt · Red` for a variant.
   String get label {
@@ -47,10 +76,14 @@ class PurchaseProduct {
       costPrice: (map['cost_price'] as num).toDouble(),
       sellPrice: (map['sell_price'] as num?)?.toDouble(),
       totalCost: (map['total_cost'] as num).toDouble(),
+      purchaseUnitId: map['purchase_unit_id'] as int?,
+      purchaseQty: map['purchase_qty'] as int?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
       productName: map['product_name'] as String?,
       variantName: map['variant_name'] as String?,
+      unitName: map['unit_name'] as String?,
+      baseUnitName: map['base_unit_name'] as String?,
     );
   }
 
@@ -64,6 +97,8 @@ class PurchaseProduct {
       'cost_price': costPrice,
       'sell_price': sellPrice ?? 0,
       'total_cost': totalCost,
+      'purchase_unit_id': purchaseUnitId,
+      'purchase_qty': purchaseQty,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

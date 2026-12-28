@@ -70,7 +70,8 @@ class PurchaseInvoicePage extends StatelessWidget {
           ReceiptItem(
             name: item.productName ?? '#${item.productId}',
             variant: item.variantName?.trim(),
-            quantity: item.quantity,
+            quantity: item.invoiceQuantity,
+            unit: item.unitName,
             unitPrice: item.costPrice,
             lineTotal: item.totalCost,
           ),

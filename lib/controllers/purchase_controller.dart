@@ -107,6 +107,10 @@ class PurchaseController extends GetxController {
     return _repository.findById(payment.purchaseId);
   }
 
+  /// The unit a product was bought in the last time, or null.
+  Future<int?> findLastUnitId(int productId) =>
+      _repository.findLastUnitId(productId);
+
   /// Saves a pending purchase. Stock and prices change in [completePurchase].
   Future<Purchase> createPurchase(
     List<PurchaseProduct> products, {

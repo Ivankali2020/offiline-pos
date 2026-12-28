@@ -66,11 +66,8 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
     final line = await PurchaseLineForm.show(
       context,
       title: item.label,
-      line: (
-        quantity: item.quantity,
-        costPrice: item.costPrice,
-        sellPrice: item.sellPrice ?? 0,
-      ),
+      line: _cart.lineOf(item),
+      units: _cart.unitsOf(item),
     );
     if (line != null) _cart.updateLine(index, line);
   }
@@ -144,7 +141,7 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
             item: item,
             onChange: (delta) => _cart.updateQuantity(index, delta),
             onEdit: () => _editLine(index, item),
-            onRemove: () => _cart.updateQuantity(index, -item.quantity),
+            onRemove: () => _cart.updateQuantity(index, -item.invoiceQuantity),
           ),
           const Divider(height: AppSpace.lg),
         ],
@@ -225,6 +222,15 @@ class _PurchaseLineTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppText.strong,
                     ),
+                    if (item.unitName case final unit?)
+                      Text(
+                        item.isInBiggerUnit
+                            ? '${item.invoiceQuantity} $unit = '
+                                  '${formatNumber(item.quantity)} '
+                                  '${item.baseUnitName}'
+                            : unit,
+                        style: AppText.detail,
+                      ),
                     Text(
                       '${'cost'.tr} ${formatMoney(item.costPrice)} · '
                       '${'sell'.tr} ${formatMoney(item.sellPrice ?? 0)}',
@@ -241,7 +247,10 @@ class _PurchaseLineTile extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              QuantityStepper(quantity: item.quantity, onChange: onChange),
+              QuantityStepper(
+                quantity: item.invoiceQuantity,
+                onChange: onChange,
+              ),
               Text(formatMoney(item.totalCost), style: AppText.strong),
             ],
           ),

@@ -1,4 +1,6 @@
+import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:get/get.dart';
@@ -9,17 +11,40 @@ class PurchaseCartController extends GetxController {
 
   double get totalAmount => items.fold(0, (sum, item) => sum + item.totalCost);
 
-  int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
+  int get totalQuantity =>
+      items.fold(0, (sum, item) => sum + item.invoiceQuantity);
 
   /// How many of a product are picked, all its variants together.
   int quantityOfProduct(int? productId) => items
       .where((item) => item.productId == productId)
-      .fold(0, (sum, item) => sum + item.quantity);
+      .fold(0, (sum, item) => sum + item.invoiceQuantity);
 
   PurchaseProduct? find(Product product, [Variant? variant]) =>
       items.firstWhereOrNull(
         (item) => item.productId == product.id && item.variantId == variant?.id,
       );
+
+  /// The units of the product of [item], smallest first.
+  List<ProductUnit> unitsOf(PurchaseProduct item) =>
+      _unitsOfProduct(item.productId);
+
+  static List<ProductUnit> _unitsOfProduct(int productId) {
+    final controller = Get.find<ProductController>();
+    final product = controller.products.firstWhereOrNull(
+      (product) => product.id == productId,
+    );
+    return product == null ? const [] : controller.unitsOf(product);
+  }
+
+  /// What was typed in for [item].
+  PurchaseLine lineOf(PurchaseProduct item) => (
+    unit: unitsOf(
+      item,
+    ).firstWhereOrNull((unit) => unit.unitId == item.purchaseUnitId),
+    quantity: item.invoiceQuantity,
+    costPrice: item.costPrice,
+    sellPrice: item.sellPrice ?? 0,
+  );
 
   /// Adds a product, or changes its line when it is already picked.
   void setProduct(Product product, Variant? variant, PurchaseLine line) {
@@ -54,15 +79,17 @@ class PurchaseCartController extends GetxController {
   /// Removes the line when nothing is left.
   void updateQuantity(int index, int delta) {
     final item = items[index];
-    final quantity = item.quantity + delta;
+    final quantity = item.invoiceQuantity + delta;
     if (quantity <= 0) {
       items.removeAt(index);
       return;
     }
+    final line = lineOf(item);
     updateLine(index, (
+      unit: line.unit,
       quantity: quantity,
-      costPrice: item.costPrice,
-      sellPrice: item.sellPrice ?? 0,
+      costPrice: line.costPrice,
+      sellPrice: line.sellPrice,
     ));
   }
 
@@ -76,19 +103,24 @@ class PurchaseCartController extends GetxController {
     required String? variantName,
   }) {
     final now = DateTime.now().toIso8601String();
+    final unit = line.unit;
     return PurchaseProduct(
       // Set when the purchase is saved.
       purchaseId: 0,
       productId: productId,
       variantId: variantId,
-      quantity: line.quantity,
+      quantity: (line.quantity * (unit?.conversionRate ?? 1)).round(),
       costPrice: line.costPrice,
       sellPrice: line.sellPrice,
       totalCost: line.costPrice * line.quantity,
+      purchaseUnitId: unit?.unitId,
+      purchaseQty: unit == null ? null : line.quantity,
       createdAt: now,
       updatedAt: now,
       productName: productName,
       variantName: variantName,
+      unitName: unit?.name,
+      baseUnitName: _unitsOfProduct(productId).firstOrNull?.name,
     );
   }
 }

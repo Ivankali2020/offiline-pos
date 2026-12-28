@@ -10,7 +10,7 @@ class PurchaseRepository {
       pu.*,
       s.name AS supplier_name,
       (
-        SELECT SUM(pp.quantity)
+        SELECT SUM(COALESCE(pp.purchase_qty, pp.quantity))
         FROM purchase_products pp
         WHERE pp.purchase_id = pu.id
       ) AS total_quantity
@@ -33,10 +33,14 @@ class PurchaseRepository {
       SELECT
         pp.*,
         p.name AS product_name,
-        v.name AS variant_name
+        v.name AS variant_name,
+        u.name AS unit_name,
+        b.name AS base_unit_name
       FROM purchase_products pp
       LEFT JOIN products p ON p.id = pp.product_id
       LEFT JOIN variants v ON v.id = pp.variant_id
+      LEFT JOIN units u ON u.id = pp.purchase_unit_id
+      LEFT JOIN units b ON b.id = p.base_unit_id
       WHERE pp.purchase_id = ?
       ORDER BY pp.id ASC
       ''',
@@ -44,6 +48,20 @@ class PurchaseRepository {
     );
 
     return maps.map((map) => PurchaseProduct.fromMap(map)).toList();
+  }
+
+  /// The unit a product was bought in the last time, or null.
+  Future<int?> findLastUnitId(int productId) async {
+    final db = await DBProvider.instance.database;
+    final rows = await db.query(
+      'purchase_products',
+      columns: ['purchase_unit_id'],
+      where: 'product_id = ? AND purchase_unit_id IS NOT NULL',
+      whereArgs: [productId],
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    return rows.firstOrNull?['purchase_unit_id'] as int?;
   }
 
   Future<int> savePurchaseWithProducts(
@@ -144,6 +162,14 @@ class PurchaseRepository {
         // variant.
         final variantId = row['variant_id'] as int?;
         final table = variantId == null ? 'products' : 'variants';
+        final now = DateTime.now().toIso8601String();
+
+        // The prices of a unit are for one box, those of the product for one
+        // tablet.
+        final quantity = row['quantity'] as int;
+        final bought = row['purchase_qty'] as int? ?? quantity;
+        final isBiggerUnit = bought != quantity;
+        final cost = (row['cost_price'] as num).toDouble();
 
         // A price of 0, for example of free items, keeps the stored price.
         await txn.rawUpdate(
@@ -157,13 +183,30 @@ class PurchaseRepository {
           WHERE id = ?
           ''',
           [
-            row['quantity'],
-            row['cost_price'],
-            row['sell_price'],
-            DateTime.now().toIso8601String(),
+            quantity,
+            isBiggerUnit ? cost * bought / quantity : cost,
+            isBiggerUnit ? 0 : row['sell_price'],
+            now,
             variantId ?? row['product_id'],
           ],
         );
+        if (isBiggerUnit) {
+          await txn.rawUpdate(
+            '''
+            UPDATE product_units
+            SET
+              selling_price = COALESCE(NULLIF(?, 0), selling_price),
+              updated_at = ?
+            WHERE product_id = ? AND unit_id = ?
+            ''',
+            [
+              row['sell_price'],
+              now,
+              row['product_id'],
+              row['purchase_unit_id'],
+            ],
+          );
+        }
       }
 
       await txn.update(
