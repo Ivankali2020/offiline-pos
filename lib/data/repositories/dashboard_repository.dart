@@ -261,7 +261,7 @@ class DashboardRepository {
     final rows = await db.rawQuery('''
       SELECT
         p.id, p.name,
-        SUM(op.quantity) AS quantity,
+        SUM(op.quantity * op.conversion_rate) AS quantity,
         SUM(op.price * op.quantity) AS sales
       FROM order_products op
       JOIN orders o ON o.id = op.order_id
@@ -269,7 +269,7 @@ class DashboardRepository {
       $where
       GROUP BY p.id
       HAVING SUM(op.quantity) > 0
-      ORDER BY quantity DESC, sales DESC
+      ORDER BY sales DESC, quantity DESC
       LIMIT $limit
       ''', args);
 
@@ -278,7 +278,7 @@ class DashboardRepository {
         BestSeller(
           productId: row['id'] as int,
           name: row['name'] as String,
-          quantity: (row['quantity'] as num).toInt(),
+          quantity: (row['quantity'] as num).round(),
           sales: (row['sales'] as num).toDouble(),
         ),
     ];

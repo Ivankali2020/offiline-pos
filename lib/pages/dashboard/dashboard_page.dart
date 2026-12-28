@@ -194,7 +194,7 @@ class _BestSellers extends StatelessWidget {
             message: 'no_data'.tr,
           );
         }
-        final most = items.first.quantity;
+        final most = items.first.sales;
         return Column(
           children: [for (final item in items) _buildRow(item, most)],
         );
@@ -202,7 +202,7 @@ class _BestSellers extends StatelessWidget {
     );
   }
 
-  Widget _buildRow(BestSeller item, int most) {
+  Widget _buildRow(BestSeller item, double most) {
     return InkWell(
       onTap: () => _openProduct(item),
       borderRadius: BorderRadius.circular(AppSpace.sm),
@@ -226,10 +226,11 @@ class _BestSellers extends StatelessWidget {
             ),
             Row(
               children: [
-                // Compares the pieces, which the list is also sorted by.
+                // Compares the sales, which the list is also sorted by. Pieces
+                // of different products, a tablet and a bottle, cannot be.
                 Expanded(
                   child: LinearProgressIndicator(
-                    value: item.quantity / most,
+                    value: most <= 0 ? 0 : item.sales / most,
                     minHeight: 6,
                     borderRadius: BorderRadius.circular(3),
                     color: AppColors.primary,
