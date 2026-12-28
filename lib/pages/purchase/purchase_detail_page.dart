@@ -2,14 +2,16 @@ import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:abpos/pages/purchase/purchase_invoice_page.dart';
 import 'package:abpos/pages/purchase/purchase_payment_form.dart';
-import 'package:abpos/pages/purchase/purchase_printer.dart';
+import 'package:abpos/pages/purchase/purchase_print_button.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
 import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/confirm_delete.dart';
 import 'package:abpos/widgets/form/add_button.dart';
@@ -33,7 +35,6 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   late Purchase _purchase = widget.purchase;
   late final _items = _controller.getPurchaseProducts(_purchase.id!);
   List<PurchasePayment> _payments = const [];
-  bool _isPrinting = false;
   bool _isCompleting = false;
 
   /// What was paid when the purchase was saved. It has no payment of its own.
@@ -94,35 +95,11 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
     }
   }
 
-  Future<void> _print() async {
-    setState(() => _isPrinting = true);
-    try {
-      await printPurchase(_purchase, await _items);
-      Get.snackbar('success'.tr, 'print_success'.tr);
-    } catch (error) {
-      debugPrint('Thermal print error: $error');
-      Get.snackbar('error'.tr, '${'print_failed'.tr}: $error');
-    } finally {
-      if (mounted) setState(() => _isPrinting = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return AppPage(
       title: _purchase.invoiceNumber,
-      actions: [
-        IconButton(
-          tooltip: 'print_receipt'.tr,
-          onPressed: _isPrinting ? null : _print,
-          icon: _isPrinting
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(LucideIcons.printer, size: 20),
-        ),
-      ],
+      actions: [PurchasePrintButton(purchase: _purchase, items: _items)],
       bottomBar: _buildMainButton(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.lg),
@@ -147,10 +124,7 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
                 'note'.tr: _purchase.note,
               }),
             ),
-            AppSection(
-              title: 'items'.tr,
-              child: FutureBuilder(future: _items, builder: _buildItems),
-            ),
+            FutureBuilder(future: _items, builder: _buildItems),
           ],
         ),
       ),
@@ -218,24 +192,33 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
     BuildContext context,
     AsyncSnapshot<List<PurchaseProduct>> snapshot,
   ) {
-    if (snapshot.hasError) {
-      return Text('unable_to_load_purchase_detail'.tr, style: AppText.body);
-    }
     final items = snapshot.data;
-    if (items == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (items.isEmpty) {
-      return Text('no_purchase_items_found'.tr, style: AppText.body);
-    }
 
-    return Column(
-      children: [
-        for (final (index, item) in items.indexed) ...[
-          if (index > 0) const Divider(height: AppSpace.lg * 2),
-          _ItemRow(item),
-        ],
-      ],
+    return AppSection(
+      title: 'items'.tr,
+      trailing: items == null || items.isEmpty
+          ? null
+          : AppSmallButton(
+              icon: LucideIcons.receiptText,
+              label: 'view_invoice'.tr,
+              onPressed: () => Get.to(
+                () => PurchaseInvoicePage(purchase: _purchase, items: items),
+              ),
+            ),
+      child: snapshot.hasError
+          ? Text('unable_to_load_purchase_detail'.tr, style: AppText.body)
+          : items == null
+          ? const Center(child: CircularProgressIndicator())
+          : items.isEmpty
+          ? Text('no_purchase_items_found'.tr, style: AppText.body)
+          : Column(
+              children: [
+                for (final (index, item) in items.indexed) ...[
+                  if (index > 0) const Divider(height: AppSpace.lg * 2),
+                  _ItemRow(item),
+                ],
+              ],
+            ),
     );
   }
 }

@@ -6,13 +6,12 @@ import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
-import 'package:abpos/models/settings.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/services/receipt_printer_utils.dart';
 import 'package:abpos/widgets/app_scaffold.dart';
 import 'package:abpos/widgets/custom_app_bar.dart';
+import 'package:abpos/widgets/receipt_card.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
-import 'package:barcode_widget/barcode_widget.dart' as bw;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -111,44 +110,41 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 430),
-                child: Obx(() {
-                  final settings = _settingsController.settings.value;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildReceiptCard(context, items, settings),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: () => Get.toNamed(
-                          AppRoutes.orderReturnCreate,
-                          arguments: {'order': widget.order, 'products': items},
-                        ),
-                        icon: const Icon(Icons.assignment_return_rounded),
-                        label: Text('create_return'.tr),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFF43F5E),
-                          side: const BorderSide(color: Color(0xFFF43F5E)),
-                          minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildReceiptCard(items),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: () => Get.toNamed(
+                        AppRoutes.orderReturnCreate,
+                        arguments: {'order': widget.order, 'products': items},
+                      ),
+                      icon: const Icon(Icons.assignment_return_rounded),
+                      label: Text('create_return'.tr),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFF43F5E),
+                        side: const BorderSide(color: Color(0xFFF43F5E)),
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: () => Get.back(),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: Text('back_to_order_history'.tr),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Get.back(),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: Text('back_to_order_history'.tr),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                    ],
-                  );
-                }),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -157,323 +153,77 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     );
   }
 
-  Widget _buildReceiptCard(
-    BuildContext context,
-    List<OrderProduct> items,
-    Settings? settings,
-  ) {
-    final theme = Theme.of(context);
+  Widget _buildReceiptCard(List<OrderProduct> items) {
     final order = widget.order;
-    final storeName = _displayText(settings?.storeName, fallback: 'AB POS');
-    final receiptHeader = _displayText(
-      settings?.receiptHeader,
-      fallback: 'thermal_sales_receipt'.tr,
-    );
-    final receiptFooter = _displayText(
-      settings?.receiptFooter,
-      fallback: 'please_come_again'.tr,
-    );
-    final currencyCode = _displayText(settings?.currencyCode, fallback: 'MMK');
-    final receiptPhone = (settings?.receiptPhone ?? '').trim();
-    final receiptAddress = (settings?.receiptAddress ?? '').trim();
-    final paymentName = _paymentName(order.paymentId);
-    final monoBase = theme.textTheme.bodyMedium?.copyWith(
-      fontFamily: 'monospace',
-      letterSpacing: 0.2,
-      color: Colors.black87,
-      height: 1.35,
-    );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+    return ReceiptCard(
+      title: 'thermal_sales_receipt'.tr,
+      footer: 'please_come_again'.tr,
+      message: 'thank_you_purchase'.tr,
+      invoiceNumber: order.invoiceNumber,
+      createdAt: order.createdAt,
+      facts: {
+        'invoice'.tr: order.invoiceNumber,
+        'status'.tr: order.status.toUpperCase(),
+        'customer'.tr: _displayText(
+          order.customerName,
+          fallback: 'walk_in_customer'.tr,
+        ),
+        'phone'.tr: _displayText(
+          order.customerPhone,
+          fallback: 'not_provided'.tr,
+        ),
+      },
+      items: [
+        for (final item in items)
+          ReceiptItem(
+            name:
+                item.productName ??
+                'product_id_fallback'.tr.replaceAll('@id', '${item.productId}'),
+            variant: item.variantName?.trim(),
+            attributeSummary: _describeAttributes(item),
+            quantity: item.quantity,
+            unitPrice: item.price,
+            lineTotal: item.price * item.quantity,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  storeName,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  receiptHeader,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                    color: Colors.black54,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                if (receiptPhone.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    receiptPhone,
-                    textAlign: TextAlign.center,
-                    style: monoBase?.copyWith(fontSize: 12),
-                  ),
-                ],
-                if (receiptAddress.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    receiptAddress,
-                    textAlign: TextAlign.center,
-                    style: monoBase?.copyWith(fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Text(
-                  _formatDate(order.createdAt),
-                  textAlign: TextAlign.center,
-                  style: monoBase?.copyWith(fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                const _PerforatedDivider(),
-                const SizedBox(height: 12),
-                _ReceiptLine(
-                  label: 'invoice'.tr,
-                  value: order.invoiceNumber,
-                  textStyle: monoBase,
-                ),
-                _ReceiptLine(
-                  label: 'status'.tr,
-                  value: order.status.toUpperCase(),
-                  textStyle: monoBase,
-                ),
-                _ReceiptLine(
-                  label: 'customer'.tr,
-                  value: _displayText(
-                    order.customerName,
-                    fallback: 'walk_in_customer'.tr,
-                  ),
-                  textStyle: monoBase,
-                ),
-                _ReceiptLine(
-                  label: 'phone'.tr,
-                  value: _displayText(
-                    order.customerPhone,
-                    fallback: 'not_provided'.tr,
-                  ),
-                  textStyle: monoBase,
-                ),
-                const SizedBox(height: 12),
-                const _PerforatedDivider(),
-                const SizedBox(height: 10),
-                Text(
-                  'items'.tr,
-                  style: monoBase?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (items.isEmpty)
-                  Text(
-                    'no_order_items_found'.tr,
-                    style: monoBase,
-                    textAlign: TextAlign.center,
-                  )
-                else
-                  ...items.map((item) => _buildItemRow(context, item)),
-                const SizedBox(height: 12),
-                const _PerforatedDivider(),
-                const SizedBox(height: 12),
-                _SummaryRow(
-                  label: 'subtotal'.tr,
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.subTotal)}',
-                  textStyle: monoBase,
-                ),
-                _SummaryRow(
-                  label: 'delivery_fee'.tr,
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.deliveryFees)}',
-                  textStyle: monoBase,
-                ),
-                _SummaryRow(
-                  label: 'tax_rate'.tr.replaceAll(
-                    '@tax',
-                    order.tax.toStringAsFixed(0),
-                  ),
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.taxPrice)}',
-                  textStyle: monoBase,
-                ),
-                const SizedBox(height: 8),
-                _SummaryRow(
-                  label: 'total_caps'.tr,
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.totalPrice)}',
-                  isEmphasis: true,
-                  textStyle: monoBase,
-                ),
-                const SizedBox(height: 10),
-                _SummaryRow(
-                  label: 'paid'.tr,
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.givenAmount)}',
-                  textStyle: monoBase,
-                ),
-                _SummaryRow(
-                  label: 'change'.tr,
-                  value:
-                      '$currencyCode ${_currencyFormat.format(order.changeAmount)}',
-                  textStyle: monoBase,
-                  valueColor: Colors.green.shade700,
-                ),
-                _SummaryRow(
-                  label: 'paid_by'.tr,
-                  value: paymentName.toUpperCase(),
-                  textStyle: monoBase,
-                ),
-                if ((order.note ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  const _PerforatedDivider(),
-                  const SizedBox(height: 12),
-                  Text(
-                    'note_caps'.tr,
-                    style: monoBase?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(order.note!.trim(), style: monoBase),
-                ],
-                const SizedBox(height: 12),
-                const _PerforatedDivider(),
-                const SizedBox(height: 12),
-                Text(
-                  'thank_you_purchase'.tr,
-                  textAlign: TextAlign.center,
-                  style: monoBase?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  receiptFooter,
-                  textAlign: TextAlign.center,
-                  style: monoBase?.copyWith(color: Colors.black54),
-                ),
-                const SizedBox(height: 16),
-                const _PerforatedDivider(),
-                const SizedBox(height: 12),
-                Center(
-                  child: bw.BarcodeWidget(
-                    barcode: bw.Barcode.code128(),
-                    data: order.invoiceNumber,
-                    width: 220,
-                    height: 60,
-                    drawText: true,
-                    style: monoBase?.copyWith(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      ],
+      partialTotals: [
+        ReceiptTotal.money('subtotal'.tr, order.subTotal),
+        ReceiptTotal.money('delivery_fee'.tr, order.deliveryFees),
+        ReceiptTotal.money(
+          'tax_rate'.tr.replaceAll('@tax', order.tax.toStringAsFixed(0)),
+          order.taxPrice,
+        ),
+      ],
+      total: order.totalPrice,
+      payments: [
+        ReceiptTotal.money('paid'.tr, order.givenAmount),
+        ReceiptTotal.money(
+          'change'.tr,
+          order.changeAmount,
+          color: Colors.green.shade700,
+        ),
+        ReceiptTotal('paid_by'.tr, _paymentName(order.paymentId).toUpperCase()),
+      ],
+      note: order.note,
     );
   }
 
-  Widget _buildItemRow(BuildContext context, OrderProduct item) {
-    final itemTotal = item.price * item.quantity;
-    final title =
-        item.productName ??
-        'product_id_fallback'.tr.replaceAll('@id', item.productId.toString());
-    final subtitleParts = <String>[];
-
-    if ((item.variantName ?? '').trim().isNotEmpty) {
-      subtitleParts.add(item.variantName!.trim());
-    }
-    if (item.attributes != null && item.attributes!.isNotEmpty) {
-      final attrStrings = <String>[];
-      for (final attr in item.attributes!) {
-        if (attr is Map<String, dynamic>) {
-          final name = attr['attribute']?.toString() ?? '';
-          final val = attr['value'];
-          if (name.isNotEmpty) {
-            if (val is List && val.isNotEmpty) {
-              attrStrings.add('$name: ${val.join(', ')}');
-            } else if (val != null) {
-              attrStrings.add('$name: $val');
-            } else {
-              attrStrings.add(name);
-            }
-          }
-        } else {
-          attrStrings.add(attr.toString());
-        }
-      }
-      if (attrStrings.isNotEmpty) {
-        subtitleParts.add(attrStrings.join(' | '));
-      }
-    }
-
-    final secondary = subtitleParts.isEmpty
-        ? ''
-        : ' (${subtitleParts.join(', ')})';
-    final descriptor =
-        '${item.quantity} x ${_currencyFormat.format(item.price)}';
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$title$secondary',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  descriptor,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                    color: Colors.black54,
-                  ),
-                ),
-              ),
-              Text(
-                '${_displayText(_settingsController.settings.value?.currencyCode, fallback: 'MMK')} ${_currencyFormat.format(itemTotal)}',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w800,
-                  color: Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+  /// `Color: Red | Size: M`
+  static String _describeAttributes(OrderProduct item) {
+    return [
+      for (final attribute in item.attributes ?? const [])
+        if (attribute is! Map<String, dynamic>)
+          '$attribute'
+        else if ('${attribute['attribute'] ?? ''}' case final name
+            when name.isNotEmpty)
+          switch (attribute['value']) {
+            null => name,
+            final List<dynamic> values when values.isNotEmpty =>
+              '$name: ${values.join(', ')}',
+            final value => '$name: $value',
+          },
+    ].join(' | ');
   }
 
   String _displayText(String? text, {required String fallback}) {
@@ -746,98 +496,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ReceiptLine extends StatelessWidget {
-  const _ReceiptLine({
-    required this.label,
-    required this.value,
-    this.textStyle,
-  });
-
-  final String label;
-  final String value;
-  final TextStyle? textStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 84, child: Text('$label:', style: textStyle)),
-          Expanded(
-            child: Text(value, textAlign: TextAlign.right, style: textStyle),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-    this.isEmphasis = false,
-    this.valueColor,
-    this.textStyle,
-  });
-
-  final String label;
-  final String value;
-  final bool isEmphasis;
-  final Color? valueColor;
-  final TextStyle? textStyle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textStyle = isEmphasis
-        ? (this.textStyle ?? theme.textTheme.titleLarge)?.copyWith(
-            fontWeight: FontWeight.w900,
-          )
-        : (this.textStyle ?? theme.textTheme.bodyLarge)?.copyWith(
-            fontWeight: FontWeight.w600,
-          );
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: textStyle),
-        Text(value, style: textStyle?.copyWith(color: valueColor)),
-      ],
-    );
-  }
-}
-
-class _PerforatedDivider extends StatelessWidget {
-  const _PerforatedDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final dashCount = (constraints.maxWidth / 12).floor();
-        return Row(
-          children: List.generate(
-            dashCount,
-            (_) => Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                height: 2,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
