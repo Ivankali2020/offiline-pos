@@ -1,6 +1,8 @@
 import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/models/purchase.dart';
+import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:sqflite/sqflite.dart';
 
 class PurchaseRepository {
   static const _select = '''
@@ -65,6 +67,52 @@ class PurchaseRepository {
     final maps = await db.rawQuery('$_select WHERE pu.id = ?', [id]);
     if (maps.isEmpty) return null;
     return Purchase.fromMap(maps.first);
+  }
+
+  Future<List<PurchasePayment>> findPayments(int purchaseId) async {
+    final db = await DBProvider.instance.database;
+    final maps = await db.query(
+      'purchase_payments',
+      where: 'purchase_id = ?',
+      whereArgs: [purchaseId],
+      orderBy: 'created_at, id',
+    );
+    return maps.map(PurchasePayment.fromMap).toList();
+  }
+
+  Future<void> addPayment(PurchasePayment payment) async {
+    final db = await DBProvider.instance.database;
+    await db.transaction((txn) async {
+      await txn.insert('purchase_payments', payment.toMap());
+      await _changePaid(txn, payment.purchaseId, payment.amount);
+    });
+  }
+
+  Future<void> deletePayment(PurchasePayment payment) async {
+    final db = await DBProvider.instance.database;
+    await db.transaction((txn) async {
+      final deleted = await txn.delete(
+        'purchase_payments',
+        where: 'id = ?',
+        whereArgs: [payment.id],
+      );
+      if (deleted == 0) return;
+      await _changePaid(txn, payment.purchaseId, -payment.amount);
+    });
+  }
+
+  Future<void> _changePaid(Transaction txn, int purchaseId, double change) {
+    return txn.rawUpdate(
+      '''
+      UPDATE purchases
+      SET
+        paid_amount = MAX(0, paid_amount + ?),
+        due_amount = MAX(0, total_amount - paid_amount - ?),
+        updated_at = ?
+      WHERE id = ?
+      ''',
+      [change, change, DateTime.now().toIso8601String(), purchaseId],
+    );
   }
 
   /// Adds the products to the stock and gives them the prices of the purchase.

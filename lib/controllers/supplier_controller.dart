@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/data/repositories/supplier_repository.dart';
 import 'package:abpos/models/supplier.dart';
 import 'package:get/get.dart';
@@ -41,6 +42,8 @@ class SupplierController extends GetxController {
   Future<void> updateSupplier(Supplier supplier) async {
     await _repository.update(supplier);
     await loadSuppliers();
+    // Purchases show the name of their supplier.
+    await Get.find<PurchaseController>().loadPurchases();
   }
 
   Future<void> deleteSupplier(int id) async {

@@ -9,10 +9,10 @@ class AppRecordCard extends StatelessWidget {
   const AppRecordCard({
     super.key,
     required this.title,
-    required this.badge,
+    this.badge,
     required this.facts,
     required this.details,
-    required this.amount,
+    this.amount,
     this.amountDetail,
     this.amountDetailColor,
     this.menu = const [],
@@ -20,14 +20,16 @@ class AppRecordCard extends StatelessWidget {
   });
 
   final String title;
-  final Widget badge;
+  final Widget? badge;
 
   /// When it was and who it was with.
   final List<AppFact> facts;
 
   /// Shown next to the amount.
   final List<AppFact> details;
-  final String amount;
+
+  /// The part with [details] and the amount is left out without one.
+  final String? amount;
   final String? amountDetail;
   final Color? amountDetailColor;
   final List<AppMenuItem> menu;
@@ -56,8 +58,10 @@ class AppRecordCard extends StatelessWidget {
                   style: AppText.strong,
                 ),
               ),
-              const SizedBox(width: AppSpace.sm),
-              badge,
+              if (badge != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                badge!,
+              ],
               if (hasMenu) AppMenuButton(items: menu),
             ],
           ),
@@ -68,37 +72,39 @@ class AppRecordCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Wrap(spacing: AppSpace.md, runSpacing: 4, children: facts),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
-                  child: Divider(),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        spacing: AppSpace.sm,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: details,
+                if (amount != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
+                    child: Divider(),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          spacing: AppSpace.sm,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: details,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Column(
-                      spacing: 4,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(amount, style: AppText.title),
-                        if (amountDetail != null)
-                          Text(
-                            amountDetail!,
-                            style: AppText.detail.copyWith(
-                              color: amountDetailColor,
+                      const SizedBox(width: AppSpace.md),
+                      Column(
+                        spacing: 4,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(amount!, style: AppText.title),
+                          if (amountDetail != null)
+                            Text(
+                              amountDetail!,
+                              style: AppText.detail.copyWith(
+                                color: amountDetailColor,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

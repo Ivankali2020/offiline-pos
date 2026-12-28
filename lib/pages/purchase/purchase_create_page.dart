@@ -1,10 +1,9 @@
-import 'dart:math';
-
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/pages/purchase/purchase_detail_page.dart';
 import 'package:abpos/pages/purchase/purchase_line_form.dart';
+import 'package:abpos/pages/purchase/purchase_payment_form.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -181,7 +180,7 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
                 final total = _cart.totalAmount;
                 return ListenableBuilder(
                   listenable: _paid,
-                  builder: (context, _) => _buildDue(total),
+                  builder: (context, _) => DueText(total - _paidAmount),
                 );
               }),
             ],
@@ -189,14 +188,6 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
           CustomTextField(controller: _note, label: 'note'.tr, maxLines: 3),
         ],
       ),
-    );
-  }
-
-  Widget _buildDue(double total) {
-    final due = max(0.0, total - _paidAmount);
-    return Text(
-      '${'due'.tr} ${formatMoney(due)}',
-      style: AppText.detail.copyWith(color: due > 0 ? AppColors.warning : null),
     );
   }
 }

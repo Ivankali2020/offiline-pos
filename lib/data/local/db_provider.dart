@@ -187,6 +187,7 @@ class DBProvider {
       createOrderReturnProductsTable,
       createPurchaseTable,
       createPurchaseProductTable,
+      createPurchasePaymentTable,
       createExpenseCategoryTable,
       createExpenseTable,
       createPrinterTable,
@@ -317,6 +318,7 @@ class DBProvider {
       onCreate: _onCreate,
     );
     await _ensureLogTables(_database!);
+    await _database!.execute(createPurchasePaymentTable);
     await _ensureExpenseTransactionType(_database!);
     await _ensureExpiredDateColumns(_database!);
     return _database!;

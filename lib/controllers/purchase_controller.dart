@@ -4,15 +4,17 @@ import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/data/repositories/purchase_repository.dart';
 import 'package:abpos/models/purchase.dart';
+import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 /// Which purchases to show. One is pending until its products are added to the
-/// stock.
+/// stock, and unpaid while money is due.
 enum PurchaseFilter {
   all,
   pending,
+  unpaid,
   completed;
 
   String get label => name.tr;
@@ -20,6 +22,7 @@ enum PurchaseFilter {
   bool matches(Purchase purchase) => switch (this) {
     all => true,
     pending => !purchase.isCompleted,
+    unpaid => purchase.dueAmount > 0,
     completed => purchase.isCompleted,
   };
 }
@@ -29,6 +32,9 @@ class PurchaseController extends GetxController {
   final RxList<Purchase> purchases = <Purchase>[].obs;
   final RxString searchQuery = ''.obs;
   final Rx<PurchaseFilter> filter = PurchaseFilter.all.obs;
+
+  /// Only the purchases from this supplier, or null for all.
+  final Rxn<int> supplierId = Rxn<int>();
 
   @override
   void onInit() {
@@ -45,7 +51,7 @@ class PurchaseController extends GetxController {
     bool matches(String? value) =>
         value?.toLowerCase().contains(query) ?? false;
 
-    return purchases
+    return _fromSupplier
         .where(
           (purchase) =>
               filter.value.matches(purchase) &&
@@ -57,10 +63,49 @@ class PurchaseController extends GetxController {
         .toList();
   }
 
-  int count(PurchaseFilter filter) => purchases.where(filter.matches).length;
+  int count(PurchaseFilter filter) =>
+      _fromSupplier.where(filter.matches).length;
+
+  Iterable<Purchase> get _fromSupplier {
+    final id = supplierId.value;
+    return id == null ? purchases : _purchasesOf(id);
+  }
+
+  Iterable<Purchase> _purchasesOf(int? supplierId) =>
+      purchases.where((purchase) => purchase.supplierId == supplierId);
+
+  /// What was bought from a supplier, and what is still to pay.
+  ({int count, double amount, double due}) totalsOf(int? supplierId) {
+    var count = 0;
+    var amount = 0.0;
+    var due = 0.0;
+    for (final purchase in _purchasesOf(supplierId)) {
+      count++;
+      amount += purchase.totalAmount;
+      due += purchase.dueAmount;
+    }
+    return (count: count, amount: amount, due: due);
+  }
 
   Future<List<PurchaseProduct>> getPurchaseProducts(int purchaseId) =>
       _repository.findProductsByPurchaseId(purchaseId);
+
+  Future<List<PurchasePayment>> getPayments(int purchaseId) =>
+      _repository.findPayments(purchaseId);
+
+  /// Returns the purchase with its new paid and due amounts.
+  Future<Purchase?> addPayment(PurchasePayment payment) async {
+    await _repository.addPayment(payment);
+    await loadPurchases();
+    return _repository.findById(payment.purchaseId);
+  }
+
+  /// Returns the purchase with its new paid and due amounts.
+  Future<Purchase?> deletePayment(PurchasePayment payment) async {
+    await _repository.deletePayment(payment);
+    await loadPurchases();
+    return _repository.findById(payment.purchaseId);
+  }
 
   /// Saves a pending purchase. Stock and prices change in [completePurchase].
   Future<Purchase> createPurchase(

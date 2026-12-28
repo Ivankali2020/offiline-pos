@@ -56,6 +56,23 @@ String formatDay(DateTime value) {
   return formatDate(value);
 }
 
+/// `2026-03-06`, the text of a `CustomDateField`.
+String formatDateInput(DateTime value) =>
+    DateFormat('yyyy-MM-dd').format(value);
+
+/// The day in [input], a [formatDateInput] text, at the time of day of [time].
+DateTime atTimeOf(String input, DateTime time) {
+  final day = DateTime.parse(input.trim());
+  return DateTime(
+    day.year,
+    day.month,
+    day.day,
+    time.hour,
+    time.minute,
+    time.second,
+  );
+}
+
 /// Formats a `created_at` text from the database.
 String formatDateTime(String? raw) {
   if (raw == null || raw.trim().isEmpty) return 'unknown_date'.tr;

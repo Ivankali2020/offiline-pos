@@ -255,6 +255,18 @@ CREATE TABLE purchase_products (
 );
 ''';
 
+/// Payments made after a purchase was saved. `purchases.paid_amount` is the sum
+/// of these and of what was paid when it was saved.
+const String createPurchasePaymentTable = '''
+CREATE TABLE IF NOT EXISTS purchase_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  purchase_id INTEGER NOT NULL,
+  amount REAL NOT NULL DEFAULT 0,
+  created_at TEXT,
+  FOREIGN KEY (purchase_id) REFERENCES purchases(id)
+);
+''';
+
 const String createExpenseCategoryTable = '''
 CREATE TABLE expanse_categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

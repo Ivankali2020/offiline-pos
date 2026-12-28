@@ -1,5 +1,11 @@
 import 'package:get/get.dart';
 
+/// What was typed, or null when nothing was.
+String? textOrNull(String value) {
+  final text = value.trim();
+  return text.isEmpty ? null : text;
+}
+
 String? requiredText(String? value) =>
     value == null || value.trim().isEmpty ? 'required_field'.tr : null;
 
@@ -12,6 +18,11 @@ String? requiredPrice(String? value) {
       ? 'invalid_number'.tr
       : null;
 }
+
+/// More than 0, decimals allowed.
+String? requiredAmount(String? value) =>
+    requiredPrice(value) ??
+    (double.parse(value!.trim()) == 0 ? 'invalid_number'.tr : null);
 
 /// A whole number, 1 or more.
 String? requiredQuantity(String? value) =>

@@ -1,6 +1,8 @@
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase.dart';
+import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:abpos/pages/purchase/purchase_payment_form.dart';
 import 'package:abpos/pages/purchase/purchase_printer.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -9,6 +11,8 @@ import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/confirm_delete.dart';
+import 'package:abpos/widgets/form/add_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -28,8 +32,52 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   final _controller = Get.find<PurchaseController>();
   late Purchase _purchase = widget.purchase;
   late final _items = _controller.getPurchaseProducts(_purchase.id!);
+  List<PurchasePayment> _payments = const [];
   bool _isPrinting = false;
   bool _isCompleting = false;
+
+  /// What was paid when the purchase was saved. It has no payment of its own.
+  double get _paidAtStart =>
+      _purchase.paidAmount -
+      _payments.fold(0.0, (sum, payment) => sum + payment.amount);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPayments();
+  }
+
+  Future<void> _loadPayments() async {
+    final payments = await _controller.getPayments(_purchase.id!);
+    if (mounted) setState(() => _payments = payments);
+  }
+
+  Future<void> _addPayment() async {
+    final purchase = await PurchasePaymentForm.show(context, _purchase);
+    if (purchase == null || !mounted) return;
+    await _showChanged(purchase);
+  }
+
+  void _deletePayment(PurchasePayment payment) {
+    confirmDelete(
+      context,
+      title: 'delete_payment'.tr,
+      name: formatMoney(payment.amount),
+      onConfirm: () async =>
+          _showChanged(await _controller.deletePayment(payment)),
+    );
+  }
+
+  /// Paid amount and payments change together, or [_paidAtStart] is wrong for a
+  /// moment.
+  Future<void> _showChanged(Purchase? purchase) async {
+    final payments = await _controller.getPayments(_purchase.id!);
+    if (!mounted) return;
+    setState(() {
+      _purchase = purchase ?? _purchase;
+      _payments = payments;
+    });
+  }
 
   Future<void> _complete() async {
     setState(() => _isCompleting = true);
@@ -75,13 +123,7 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
               : const Icon(LucideIcons.printer, size: 20),
         ),
       ],
-      bottomBar: _purchase.isCompleted
-          ? null
-          : AppBottomActionBar(
-              actionIcon: LucideIcons.packageCheck,
-              actionLabel: 'add_to_stock'.tr,
-              onPressed: _isCompleting ? null : _complete,
-            ),
+      bottomBar: _buildMainButton(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
@@ -94,6 +136,8 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
               'paid'.tr: formatMoney(_purchase.paidAmount),
               'due'.tr: formatMoney(_purchase.dueAmount),
             }),
+            if (_purchase.paidAmount > 0 || _purchase.dueAmount > 0)
+              _buildPayments(),
             AppSection(
               title: 'basic_information'.tr,
               trailing: StatusBadge(_purchase.status),
@@ -109,6 +153,63 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// First the stock, then what is left to pay.
+  Widget? _buildMainButton() {
+    if (!_purchase.isCompleted) {
+      return AppBottomActionBar(
+        actionIcon: LucideIcons.packageCheck,
+        actionLabel: 'add_to_stock'.tr,
+        onPressed: _isCompleting ? null : _complete,
+      );
+    }
+    if (_purchase.dueAmount > 0) {
+      return AppBottomActionBar(
+        actionIcon: LucideIcons.wallet,
+        actionLabel: 'record_payment'.tr,
+        onPressed: _addPayment,
+      );
+    }
+    return null;
+  }
+
+  Widget _buildPayments() {
+    final rows = [
+      // Decimals can leave a tiny rest.
+      if (_paidAtStart >= 0.01)
+        _PaymentRow(
+          date: _purchase.createdAt,
+          amount: _paidAtStart,
+          hasButtonSpace: _payments.isNotEmpty,
+        ),
+      for (final payment in _payments)
+        _PaymentRow(
+          date: payment.createdAt,
+          amount: payment.amount,
+          onDelete: () => _deletePayment(payment),
+        ),
+    ];
+    // Paid later, but the stock button takes the main place.
+    final hasOwnButton = !_purchase.isCompleted && _purchase.dueAmount > 0;
+
+    return AppSection(
+      title: 'payment_history'.tr,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (rows.isEmpty) Text('no_payments_yet'.tr, style: AppText.detail),
+          for (final (index, row) in rows.indexed) ...[
+            if (index > 0) const Divider(),
+            row,
+          ],
+          if (hasOwnButton) ...[
+            const SizedBox(height: AppSpace.sm),
+            AddButton(label: 'record_payment'.tr, onPressed: _addPayment),
+          ],
+        ],
       ),
     );
   }
@@ -135,6 +236,51 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
           _ItemRow(item),
         ],
       ],
+    );
+  }
+}
+
+class _PaymentRow extends StatelessWidget {
+  const _PaymentRow({
+    required this.date,
+    required this.amount,
+    this.onDelete,
+    this.hasButtonSpace = false,
+  });
+
+  final String? date;
+  final double amount;
+  final VoidCallback? onDelete;
+
+  /// Keeps the amount in line with rows that have a delete button.
+  final bool hasButtonSpace;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = DateTime.tryParse(date ?? '');
+
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              day == null ? 'unknown_date'.tr : formatDate(day),
+              style: AppText.body,
+            ),
+          ),
+          Text(formatMoney(amount), style: AppText.strong),
+          if (onDelete != null)
+            IconButton(
+              tooltip: 'delete'.tr,
+              icon: const Icon(LucideIcons.trash2, size: 18),
+              color: AppColors.danger,
+              onPressed: onDelete,
+            )
+          else if (hasButtonSpace)
+            const SizedBox(width: 48),
+        ],
+      ),
     );
   }
 }

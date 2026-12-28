@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/purchase_controller.dart';
+import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/pages/purchase/purchase_card.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -21,7 +22,9 @@ class PurchaseHistoryPage extends StatelessWidget {
 
     return AppPage(
       title: 'purchases'.tr,
-      summary: Obx(() => AppSummary(_describe(controller.filteredPurchases))),
+      summary: Obx(
+        () => AppSummary(_describe(controller, controller.filteredPurchases)),
+      ),
       search: AppSearch(
         hint: 'search_purchases'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
@@ -31,12 +34,13 @@ class PurchaseHistoryPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Obx(() => _buildStatusChips(controller)),
+          Obx(() => _buildSupplierFilter(controller)),
           Expanded(
             child: Obx(
               () => AppDateList(
                 items: controller.filteredPurchases,
                 dateOf: (purchase) => purchase.createdAt,
-                describe: _describe,
+                describe: (purchases) => _describe(controller, purchases),
                 byMonth: true,
                 onRefresh: controller.loadPurchases,
                 empty: AppEmptyState(
@@ -74,10 +78,38 @@ class PurchaseHistoryPage extends StatelessWidget {
       ],
     );
   }
-}
 
-/// `2 purchases`, `90,000 Ks`.
-List<String> _describe(List<Purchase> purchases) => [
-  formatCount('purchase', purchases.length),
-  formatMoney(purchases.fold(0.0, (sum, item) => sum + item.totalAmount)),
-];
+  Widget _buildSupplierFilter(PurchaseController controller) {
+    final id = controller.supplierId.value;
+    final supplier = Get.find<SupplierController>().suppliers.firstWhereOrNull(
+      (supplier) => supplier.id == id,
+    );
+
+    return AppActiveFilters(
+      filters: {
+        if (id != null)
+          '${'supplier_singular'.tr}: ${supplier?.name ?? '-'}': () =>
+              controller.supplierId.value = null,
+      },
+    );
+  }
+
+  /// `2 purchases`, `90,000 Ks`. For unpaid purchases the amount is what is
+  /// still due.
+  static List<String> _describe(
+    PurchaseController controller,
+    List<Purchase> purchases,
+  ) {
+    final isUnpaid = controller.filter.value == PurchaseFilter.unpaid;
+    final amount = formatMoney(
+      purchases.fold(
+        0.0,
+        (sum, item) => sum + (isUnpaid ? item.dueAmount : item.totalAmount),
+      ),
+    );
+    return [
+      formatCount('purchase', purchases.length),
+      isUnpaid ? '${'due'.tr} $amount' : amount,
+    ];
+  }
+}
