@@ -138,7 +138,10 @@ class StockBadge extends StatelessWidget {
       return AppBadge('out_of_stock'.tr, color: AppColors.danger);
     }
     return AppBadge(
-      'stock_qty'.tr.replaceAll('@qty', [stock, ?unit].join(' ')),
+      // The unit already says what the number is, and a card has little room.
+      unit == null
+          ? 'stock_qty'.tr.replaceAll('@qty', '$stock')
+          : '$stock $unit',
       color: stock <= limit ? AppColors.warning : AppColors.success,
     );
   }
