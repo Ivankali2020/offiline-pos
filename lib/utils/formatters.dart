@@ -24,6 +24,12 @@ String formatForInput(double? value) {
       : value.toString();
 }
 
+/// [text], or [fallback] when there is none.
+String textOr(String? text, String fallback) {
+  final value = text?.trim() ?? '';
+  return value.isEmpty ? fallback : value;
+}
+
 /// Text without HTML. Imported product descriptions look like `<p>Text</p>`.
 String plainText(String? value) => (value ?? '')
     .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
@@ -79,4 +85,12 @@ String formatDateTime(String? raw) {
   final parsed = DateTime.tryParse(raw);
   if (parsed == null) return raw;
   return DateFormat('dd MMM yyyy, hh:mm a').format(parsed);
+}
+
+/// The date line of a receipt, `28 Dec 2026 • 02:45 PM`.
+String formatReceiptDate(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return '-';
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) return raw;
+  return DateFormat('dd MMM yyyy • hh:mm a').format(parsed);
 }

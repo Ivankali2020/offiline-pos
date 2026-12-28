@@ -20,13 +20,8 @@ class PrinterController extends GetxController {
     }).toList();
   }
 
-  Printer? get defaultPrinter {
-    try {
-      return printers.firstWhere((p) => p.isDefault);
-    } catch (_) {
-      return null;
-    }
-  }
+  /// The printer that receipts go to. The list starts with the default one.
+  Printer? get defaultPrinter => printers.firstOrNull;
 
   @override
   void onInit() {

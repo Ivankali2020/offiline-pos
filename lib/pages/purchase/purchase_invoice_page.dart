@@ -1,10 +1,11 @@
 import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_product.dart';
-import 'package:abpos/pages/purchase/purchase_print_button.dart';
+import 'package:abpos/services/receipt_builder.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/receipt_card.dart';
+import 'package:abpos/widgets/receipt_print_button.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -25,7 +26,9 @@ class PurchaseInvoicePage extends StatelessWidget {
     return AppPage(
       title: 'invoice'.tr,
       actions: [
-        PurchasePrintButton(purchase: purchase, items: Future.value(items)),
+        ReceiptPrintButton(
+          buildReceipt: () async => buildPurchaseReceipt(purchase, items),
+        ),
       ],
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.lg),

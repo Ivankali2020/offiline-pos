@@ -60,7 +60,9 @@ These are spread over several repositories and must stay consistent:
 
 ### Printing
 
-Receipts are printed as images, not ESC/POS text. `ThermalReceiptWidget` is captured with the `screenshot` package, converted to ESC/POS bytes by `compileReceiptPayload` in `services/receipt_printer_utils.dart`, and sent over a TCP socket (default port 9100). The socket code is repeated in the order detail, purchase detail and printer pages.
+Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart` fills a `ThermalReceiptWidget` for a sale, a purchase or a test, and `printReceipt` in `services/receipt_print_service.dart` captures it with the `screenshot` package, converts it with `compileReceiptPayload` and sends it over a TCP socket. It prints on the default printer of the Printers page (address `host` or `host:port`, default port 9100) and tells the user when that fails. Only network printers work.
+
+`PrinterRepository` keeps exactly one printer the default as long as there are any.
 
 ### In-app updates
 

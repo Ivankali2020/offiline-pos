@@ -4,8 +4,9 @@ import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/pages/purchase/purchase_invoice_page.dart';
 import 'package:abpos/pages/purchase/purchase_payment_form.dart';
-import 'package:abpos/pages/purchase/purchase_print_button.dart';
+import 'package:abpos/services/receipt_builder.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/receipt_print_button.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
@@ -99,7 +100,12 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   Widget build(BuildContext context) {
     return AppPage(
       title: _purchase.invoiceNumber,
-      actions: [PurchasePrintButton(purchase: _purchase, items: _items)],
+      actions: [
+        ReceiptPrintButton(
+          buildReceipt: () async =>
+              buildPurchaseReceipt(_purchase, await _items),
+        ),
+      ],
       bottomBar: _buildMainButton(),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.lg),

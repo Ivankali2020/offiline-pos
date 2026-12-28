@@ -1,9 +1,9 @@
 import 'package:abpos/controllers/settings_controller.dart';
+import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
 import 'package:barcode_widget/barcode_widget.dart' as bw;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 /// One amount or text below the items of a [ReceiptCard].
 class ReceiptTotal {
@@ -97,7 +97,7 @@ class ReceiptCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _textOr(settings?.storeName, 'AB POS'),
+            textOr(settings?.storeName, 'AB POS'),
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineSmall?.copyWith(
               fontFamily: 'monospace',
@@ -108,7 +108,7 @@ class ReceiptCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            _textOr(settings?.receiptHeader, title),
+            textOr(settings?.receiptHeader, title),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               fontFamily: 'monospace',
@@ -127,7 +127,7 @@ class ReceiptCard extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            _formatDate(createdAt),
+            formatReceiptDate(createdAt),
             textAlign: TextAlign.center,
             style: small,
           ),
@@ -179,7 +179,7 @@ class ReceiptCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            _textOr(settings?.receiptFooter, footer),
+            textOr(settings?.receiptFooter, footer),
             textAlign: TextAlign.center,
             style: base?.copyWith(color: Colors.black54),
           ),
@@ -205,20 +205,7 @@ class ReceiptCard extends StatelessWidget {
 /// Amounts on a receipt have the currency code of the settings in front.
 String _money(double amount) {
   final settings = Get.find<SettingsController>().settings.value;
-  return '${_textOr(settings?.currencyCode, 'MMK')} ${_number(amount)}';
-}
-
-String _number(double value) => NumberFormat('#,##0', 'en_US').format(value);
-
-String _textOr(String? value, String fallback) {
-  final text = value?.trim() ?? '';
-  return text.isEmpty ? fallback : text;
-}
-
-String _formatDate(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return '-';
-  final date = DateTime.tryParse(raw);
-  return date == null ? raw : DateFormat('dd MMM yyyy • hh:mm a').format(date);
+  return '${textOr(settings?.currencyCode, 'MMK')} ${formatNumber(amount)}';
 }
 
 class _FactRow extends StatelessWidget {
@@ -280,7 +267,7 @@ class _ItemRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${item.quantity} x ${_number(item.unitPrice)}',
+                  '${item.quantity} x ${formatNumber(item.unitPrice)}',
                   style: textTheme.bodySmall?.copyWith(
                     fontFamily: 'monospace',
                     color: Colors.black54,

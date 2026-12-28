@@ -1,7 +1,8 @@
 import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// A small button next to the title of an `AppSection`.
+/// A small button inside a card, for example next to the title of an
+/// `AppSection`.
 class AppSmallButton extends StatelessWidget {
   const AppSmallButton({
     super.key,
@@ -12,7 +13,7 @@ class AppSmallButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

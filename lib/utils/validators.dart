@@ -1,3 +1,4 @@
+import 'package:abpos/models/printer_address.dart';
 import 'package:get/get.dart';
 
 /// What was typed, or null when nothing was.
@@ -36,3 +37,7 @@ String? requiredCount(String? value) {
   final number = int.tryParse(value!.trim());
   return number == null || number < 0 ? 'invalid_number'.tr : null;
 }
+
+String? requiredPrinterAddress(String? value) =>
+    requiredText(value) ??
+    (PrinterAddress.tryParse(value) == null ? 'invalid_address'.tr : null);
