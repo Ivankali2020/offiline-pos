@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:abpos/app_bindings.dart';
 import 'package:abpos/data/translations.dart';
 import 'package:abpos/routes/app_pages.dart';
+import 'package:abpos/services/font_service.dart';
 import 'package:abpos/services/language_service.dart';
 import 'package:abpos/theme/app_theme.dart';
 
@@ -29,7 +30,7 @@ class AppShell extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: LanguageService.names.keys,
-      theme: AppTheme.light(),
+      theme: AppTheme.light(FontService.current.value.family),
     );
   }
 }

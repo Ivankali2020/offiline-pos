@@ -96,6 +96,9 @@ class _AppBarChartState extends State<AppBarChart> {
               Size(constraints.maxWidth, _height),
               values.length,
               scale,
+              AppText.badge
+                  .copyWith(color: AppColors.muted, fontWeight: FontWeight.w400)
+                  .withAppFont(context),
             );
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -221,12 +224,7 @@ class _Scale {
 
 /// Where things are in the chart, shared by painting and tapping.
 class _Plot {
-  _Plot(this.size, this.count, this.scale)
-    : left =
-          scale.ticks
-              .map((tick) => text(scale.label(tick)).width)
-              .reduce(math.max) +
-          AppSpace.sm;
+  _Plot(this.size, this.count, this.scale, this.labelStyle);
 
   static const top = 8.0;
   static const labelHeight = 24.0;
@@ -234,7 +232,14 @@ class _Plot {
   final Size size;
   final int count;
   final _Scale scale;
-  final double left;
+  final TextStyle labelStyle;
+
+  /// Leaves room for the widest number of the vertical axis.
+  late final double left =
+      scale.ticks
+          .map((tick) => text(scale.label(tick)).width)
+          .reduce(math.max) +
+      AppSpace.sm;
 
   double get bottom => size.height - labelHeight;
   double get slot => (size.width - left) / count;
@@ -247,14 +252,8 @@ class _Plot {
 
   int indexAt(double dx) => ((dx - left) / slot).floor().clamp(0, count - 1);
 
-  static TextPainter text(String value) => TextPainter(
-    text: TextSpan(
-      text: value,
-      style: AppText.badge.copyWith(
-        color: AppColors.muted,
-        fontWeight: FontWeight.w400,
-      ),
-    ),
+  TextPainter text(String value) => TextPainter(
+    text: TextSpan(text: value, style: labelStyle),
     textDirection: TextDirection.ltr,
   )..layout();
 }
@@ -284,7 +283,7 @@ class _BarsPainter extends CustomPainter {
     for (final tick in plot.scale.ticks) {
       final y = plot.y(tick);
       canvas.drawLine(Offset(plot.left, y), Offset(size.width, y), line);
-      final text = _Plot.text(plot.scale.label(tick));
+      final text = plot.text(plot.scale.label(tick));
       text.paint(
         canvas,
         Offset(plot.left - AppSpace.sm - text.width, y - text.height / 2),
@@ -335,7 +334,7 @@ class _BarsPainter extends CustomPainter {
     }
 
     for (final MapEntry(key: index, value: label) in labels.entries) {
-      final text = _Plot.text(label);
+      final text = plot.text(label);
       final x = plot.center(index) - text.width / 2;
       text.paint(
         canvas,
@@ -352,6 +351,7 @@ class _BarsPainter extends CustomPainter {
       oldDelegate.growth != growth ||
       oldDelegate.selected != selected ||
       oldDelegate.plot.size != plot.size ||
+      oldDelegate.plot.labelStyle != plot.labelStyle ||
       !listEquals(oldDelegate.values, values) ||
       !mapEquals(oldDelegate.labels, labels);
 }

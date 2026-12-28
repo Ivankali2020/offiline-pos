@@ -33,7 +33,7 @@ Controllers load whole tables into `Rx` lists and filter in memory through `filt
 
 Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. `MainShell` (route `/`) holds the five tabs: Home, Sell, Products, Orders and More. Every page without a tab is linked from `MorePage`.
 
-The language is stored with `shared_preferences` (`LanguageService`), not in the database.
+The language (`LanguageService`) and the font (`FontService`) are stored with `shared_preferences`, not in the database.
 
 ### Database
 
@@ -80,6 +80,7 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 
 - All user-facing text goes through `'key'.tr`. Add each key to both `en_US` and `my_MM` in `lib/data/translations.dart`; the two maps currently have identical keys. The default locale is Burmese (`my_MM`).
 - Every page uses the same parts: `AppPage` for the frame (title, search, actions, + button, one main button in `bottomBar`), `AppCard`, `AppSection`, `AppListTile`, `AppRecordCard` and `AppLinkGroup` for content, `AppChoiceCards` for a choice of two or three, `AppBottomSheet.show` for sheets, `confirmAction` and `confirmDelete` for questions, and the fields in `widgets/form/`.
+- `Text` gets the chosen font from the theme. A style that replaces the one around it (`textStyle` of a button, a `TextPainter`) needs `.withAppFont(context)`. Receipts always use `monospace`.
 - Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.
 
 ## Tests

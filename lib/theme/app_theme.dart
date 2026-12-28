@@ -61,6 +61,13 @@ abstract final class AppText {
   );
 }
 
+extension AppFontStyle on TextStyle {
+  /// Adds the chosen font to a style that replaces the one around it, like that
+  /// of a button. A normal `Text` gets the font by itself.
+  TextStyle withAppFont(BuildContext context) =>
+      copyWith(fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily);
+}
+
 abstract final class AppTheme {
   static final _shape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(AppRadius.card),
@@ -73,11 +80,17 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData light() {
+  /// Without a [fontFamily] the app uses the font of the phone.
+  static ThemeData light([String? fontFamily]) {
     const minButtonSize = Size(64, 48);
+    final title = AppText.title.copyWith(fontFamily: fontFamily);
+    final body = AppText.body.copyWith(fontFamily: fontFamily);
+    final detail = AppText.detail.copyWith(fontFamily: fontFamily);
+    final badge = AppText.badge.copyWith(fontFamily: fontFamily);
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         primary: AppColors.primary,
@@ -98,15 +111,15 @@ abstract final class AppTheme {
         labelLarge: AppText.strong,
         labelSmall: AppText.badge,
       ),
-      appBarTheme: const AppBarTheme(
-        toolbarHeight: 56,
+      appBarTheme: AppBarTheme(
+        toolbarHeight: 60,
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.text,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppText.title,
-        shape: Border(bottom: BorderSide(color: AppColors.border)),
+        titleTextStyle: title,
+        shape: const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 64,
@@ -123,7 +136,7 @@ abstract final class AppTheme {
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => AppText.badge.copyWith(
+          (states) => badge.copyWith(
             color: states.contains(WidgetState.selected)
                 ? AppColors.primary
                 : AppColors.muted,
@@ -135,12 +148,8 @@ abstract final class AppTheme {
         indicatorColor: AppColors.primary.withValues(alpha: 0.12),
         selectedIconTheme: const IconThemeData(color: AppColors.primary),
         unselectedIconTheme: const IconThemeData(color: AppColors.muted),
-        selectedLabelTextStyle: AppText.badge.copyWith(
-          color: AppColors.primary,
-        ),
-        unselectedLabelTextStyle: AppText.badge.copyWith(
-          color: AppColors.muted,
-        ),
+        selectedLabelTextStyle: badge.copyWith(color: AppColors.primary),
+        unselectedLabelTextStyle: badge.copyWith(color: AppColors.muted),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.primary,
@@ -177,8 +186,8 @@ abstract final class AppTheme {
           horizontal: AppSpace.md,
           vertical: 14,
         ),
-        labelStyle: AppText.body.copyWith(color: AppColors.muted),
-        hintStyle: AppText.body.copyWith(color: AppColors.muted),
+        labelStyle: body.copyWith(color: AppColors.muted),
+        hintStyle: body.copyWith(color: AppColors.muted),
         border: _inputBorder(AppColors.border),
         enabledBorder: _inputBorder(AppColors.border),
         focusedBorder: _inputBorder(AppColors.primary, width: 2),
@@ -191,7 +200,7 @@ abstract final class AppTheme {
         side: const BorderSide(color: AppColors.border),
         shape: const StadiumBorder(),
         showCheckmark: false,
-        labelStyle: AppText.detail.copyWith(color: AppColors.text),
+        labelStyle: detail.copyWith(color: AppColors.text),
         elevation: 0,
         pressElevation: 0,
       ),
@@ -204,8 +213,8 @@ abstract final class AppTheme {
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         shape: _shape,
-        titleTextStyle: AppText.title,
-        contentTextStyle: AppText.body,
+        titleTextStyle: title,
+        contentTextStyle: body,
       ),
       datePickerTheme: const DatePickerThemeData(
         backgroundColor: AppColors.surface,

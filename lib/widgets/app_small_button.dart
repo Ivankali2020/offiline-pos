@@ -21,7 +21,9 @@ class AppSmallButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.primary,
-        textStyle: AppText.detail.copyWith(fontWeight: FontWeight.w600),
+        textStyle: AppText.detail
+            .copyWith(fontWeight: FontWeight.w600)
+            .withAppFont(context),
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
         // Keeps the title row low.

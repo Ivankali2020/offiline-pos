@@ -132,6 +132,8 @@ class _AppPageState extends State<AppPage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
+      // Burmese signs hang far below the line.
+      spacing: 4,
       children: [
         Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         ?widget.summary,

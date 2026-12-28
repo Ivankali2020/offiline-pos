@@ -1,11 +1,10 @@
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
-import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/models/receipt_paper.dart';
 import 'package:abpos/models/settings.dart';
 import 'package:abpos/pages/settings/receipt_preview.dart';
 import 'package:abpos/routes/app_routes.dart';
-import 'package:abpos/services/app_refresh_service.dart';
+import 'package:abpos/services/font_service.dart';
 import 'package:abpos/services/language_service.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/validators.dart';
@@ -13,7 +12,6 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_link_group.dart';
 import 'package:abpos/widgets/app_page.dart';
-import 'package:abpos/widgets/confirm_action.dart';
 import 'package:abpos/widgets/form/app_choice_cards.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:flutter/material.dart';
@@ -101,23 +99,6 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _adjustProfit() async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'adjust_profit_title'.tr,
-      message: 'adjust_profit_content'.tr,
-      confirmLabel: 'adjust_profit'.tr,
-    );
-    if (confirmed != true) return;
-
-    final updated = await DBProvider.instance.fixProfitColumn();
-    await AppRefreshService.refreshAll();
-    Get.snackbar(
-      'adjust_profit_complete'.tr,
-      'adjust_profit_success'.trParams({'count': '$updated'}),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AppPage(
@@ -136,6 +117,7 @@ class _SettingsPageState extends State<SettingsPage> {
             spacing: AppSpace.lg,
             children: [
               _buildLanguage(),
+              _buildFont(),
               _buildStore(),
               _buildReceipt(),
               _buildTools(),
@@ -153,6 +135,22 @@ class _SettingsPageState extends State<SettingsPage> {
         options: LanguageService.names,
         selected: Get.locale,
         onSelected: LanguageService.change,
+      ),
+    );
+  }
+
+  Widget _buildFont() {
+    return AppSection(
+      title: 'font'.tr,
+      child: Obx(
+        () => AppChoiceCards(
+          options: {
+            for (final font in AppFont.values)
+              font: font.family ?? 'default'.tr,
+          },
+          selected: FontService.current.value,
+          onSelected: FontService.change,
+        ),
       ),
     );
   }
@@ -236,11 +234,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 'no_printers_yet'.tr,
             icon: LucideIcons.printer,
             onTap: () => Get.toNamed(AppRoutes.printers),
-          ),
-          AppLink(
-            label: 'adjust_profit'.tr,
-            icon: LucideIcons.calculator,
-            onTap: _adjustProfit,
           ),
         ],
       ),

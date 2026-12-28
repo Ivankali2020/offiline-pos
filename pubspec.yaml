@@ -85,6 +85,13 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
       - assets/images/
+
+  # The .ttf holds every weight. Flutter can't load .woff2 files on Android.
+  fonts:
+    - family: Futura MYA
+      fonts:
+        - asset: assets/fonts/Futura100-MYA-VF-Upright.ttf
+
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

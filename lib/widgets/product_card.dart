@@ -70,7 +70,7 @@ class ProductCard extends StatelessWidget {
                     backgroundColor: AppColors.primary,
                     largeSize: 22,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: AppText.badge,
+                    textStyle: AppText.badge.withAppFont(context),
                   ),
                 if (menu.isNotEmpty)
                   SizedBox.square(
