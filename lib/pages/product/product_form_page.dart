@@ -1,13 +1,18 @@
 import 'package:abpos/controllers/brand_controller.dart';
 import 'package:abpos/controllers/category_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/controllers/unit_controller.dart';
+import 'package:abpos/data/repositories/product_unit_repository.dart';
 import 'package:abpos/data/repositories/variant_repository.dart';
 import 'package:abpos/models/brand.dart';
 import 'package:abpos/models/category.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
+import 'package:abpos/models/product_unit.dart';
+import 'package:abpos/models/unit.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/pages/product/attribute_fields.dart';
+import 'package:abpos/pages/product/product_units_section.dart';
 import 'package:abpos/pages/product/variant_form.dart';
 import 'package:abpos/pages/product/variant_row.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -18,6 +23,7 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/confirm_action.dart';
 import 'package:abpos/widgets/form/add_button.dart';
 import 'package:abpos/widgets/form/barcode_scanner_button.dart';
 import 'package:abpos/widgets/form/custom_date_field.dart';
@@ -41,6 +47,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _controller = Get.find<ProductController>();
   final _variantRepository = VariantRepository();
+  final _unitRepository = ProductUnitRepository();
 
   /// The product as it is stored, or null for a new one.
   final _stored = Get.arguments as Product?;
@@ -73,6 +80,10 @@ class _ProductFormPageState extends State<ProductFormPage> {
   late final List<Variant> _variants = [..._controller.variantsOf(_stored?.id)];
   final List<AttributeDraft> _attributes = [];
 
+  late int? _baseUnitId = _stored?.baseUnitId;
+  late List<ProductUnit> _units = _controller.biggerUnitsOf(_stored?.id);
+  BaseUnitBlock? _baseUnitBlock;
+
   /// Saving is not possible before the attributes are here, because it would
   /// remove them.
   late bool _isLoading = _stored != null;
@@ -81,19 +92,21 @@ class _ProductFormPageState extends State<ProductFormPage> {
   @override
   void initState() {
     super.initState();
-    _loadAttributes();
+    _load();
   }
 
-  Future<void> _loadAttributes() async {
+  Future<void> _load() async {
     final id = _stored?.id;
     if (id == null) return;
     final drafts = await AttributeDraft.load([
       for (final item in await _controller.loadAttributeSelections(id))
         (attributeId: item.attributeId, valueId: item.attributeValueId),
     ]);
+    final block = await _unitRepository.findBaseUnitBlock(id);
     if (!mounted) return;
     setState(() {
       _attributes.addAll(drafts);
+      _baseUnitBlock = block;
       _isLoading = false;
     });
   }
@@ -115,6 +128,42 @@ class _ProductFormPageState extends State<ProductFormPage> {
     super.dispose();
   }
 
+  Unit? get _baseUnit => Get.find<UnitController>().units.firstWhereOrNull(
+    (unit) => unit.id == _baseUnitId,
+  );
+
+  /// Whether the stored stock and prices count another unit than the chosen one.
+  bool get _mustRecount =>
+      _stored != null &&
+      !_stored.hasVariant &&
+      _baseUnitId != null &&
+      _baseUnitId != _stored.baseUnitId;
+
+  /// Asks when the unit changed but the numbers did not, because 8 boxes are
+  /// not 8 tablets.
+  Future<bool> _confirmNumbers() async {
+    final stored = _stored;
+    if (_hasVariant || !_mustRecount || stored == null) return true;
+    final isUnchanged =
+        _stock.text.trim() == '${stored.stockQuantity}' &&
+        _buyPrice.text.trim() == formatForInput(stored.buyPrice) &&
+        _sellPrice.text.trim() == formatForInput(stored.sellPrice);
+    if (!isUnchanged) return true;
+
+    final unit = _baseUnit?.name ?? '';
+    final confirmed = await confirmAction(
+      context,
+      title: 'recount_title'.trParams({'unit': unit}),
+      message: 'recount_message'.trParams({
+        'stock': '${formatNumber(stored.stockQuantity)} $unit',
+        'buy': formatMoney(stored.buyPrice),
+        'sell': formatMoney(stored.sellPrice),
+      }),
+      confirmLabel: 'save'.tr,
+    );
+    return confirmed == true;
+  }
+
   Future<void> _save() async {
     final invalid = _formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
@@ -129,6 +178,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
       Get.snackbar('error'.tr, 'missing_variants_error'.tr);
       return;
     }
+
+    if (!await _confirmNumbers() || !mounted) return;
 
     setState(() => _isSaving = true);
     try {
@@ -184,6 +235,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       sellPrice: _hasVariant ? 0 : double.parse(_sellPrice.text.trim()),
       buyPrice: _hasVariant ? 0 : double.parse(_buyPrice.text.trim()),
       expiredDate: text(_expiry),
+      baseUnitId: _baseUnitId,
       hasVariant: _hasVariant,
       isActive: _stored?.isActive ?? true,
       createdAt: _stored == null ? now : _stored.createdAt,
@@ -208,6 +260,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       id,
       _hasVariant ? const [] : _buildSelections(id),
     );
+    await _unitRepository.replaceForProduct(id, _units);
     await _controller.loadProducts();
   }
 
@@ -268,6 +321,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                     if (_hasVariant)
                       _buildVariants()
                     else ...[
+                      _buildUnits(),
                       _buildInventory(),
                       AppSection(
                         title: 'attributes'.tr,
@@ -340,6 +394,23 @@ class _ProductFormPageState extends State<ProductFormPage> {
     );
   }
 
+  Widget _buildUnits() {
+    return ProductUnitsSection(
+      baseUnit: _baseUnit,
+      units: _units,
+      block: _baseUnitBlock,
+      mustRecount: _mustRecount,
+      onBaseUnitChanged: (unit) => setState(() => _baseUnitId = unit?.id),
+      onUnitsChanged: (units) => setState(() => _units = units),
+    );
+  }
+
+  /// The label of a field that counts base units, `Stock (Tablet)`.
+  String _labelInUnit(String key) {
+    final unit = _hasVariant ? null : _baseUnit;
+    return unit == null ? key.tr : '${key.tr} (${unit.name})';
+  }
+
   Widget _buildInventory() {
     return AppSection(
       title: 'inventory_pricing'.tr,
@@ -363,7 +434,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
               Expanded(
                 child: CustomTextField(
                   controller: _stock,
-                  label: 'stock'.tr,
+                  label: _labelInUnit('stock'),
                   isRequired: true,
                   keyboardType: TextInputType.number,
                   validator: requiredCount,
@@ -382,7 +453,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                   Expanded(
                     child: CustomTextField(
                       controller: _buyPrice,
-                      label: 'buy_price'.tr,
+                      label: _labelInUnit('buy_price'),
                       isRequired: true,
                       keyboardType: _number,
                       validator: requiredPrice,
@@ -391,7 +462,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                   Expanded(
                     child: CustomTextField(
                       controller: _sellPrice,
-                      label: 'sell_price'.tr,
+                      label: _labelInUnit('sell_price'),
                       isRequired: true,
                       keyboardType: _number,
                       validator: requiredPrice,

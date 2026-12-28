@@ -41,3 +41,12 @@ String? requiredCount(String? value) {
 String? requiredNetworkAddress(String? value) =>
     requiredText(value) ??
     (NetworkAddress.tryParse(value) == null ? 'invalid_address'.tr : null);
+
+/// How many base units a bigger unit holds: a whole number, 2 or more, because
+/// the stock is counted in whole numbers.
+String? requiredConversionRate(String? value) {
+  final missing = requiredText(value);
+  if (missing != null) return missing;
+  final number = int.tryParse(value!.trim());
+  return number == null || number < 2 ? 'invalid_unit_rate'.tr : null;
+}

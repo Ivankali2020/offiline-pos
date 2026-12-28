@@ -61,6 +61,7 @@ class ProductCard extends StatelessWidget {
                     child: StockBadge(
                       stock: stock,
                       limit: product.stockThreshold,
+                      unit: product.stockUnit,
                     ),
                   ),
                 ),
@@ -123,10 +124,13 @@ class ProductCard extends StatelessWidget {
 
 /// How much is left: red when out of stock, orange at or below [limit].
 class StockBadge extends StatelessWidget {
-  const StockBadge({super.key, required this.stock, this.limit = 0});
+  const StockBadge({super.key, required this.stock, this.limit = 0, this.unit});
 
   final int stock;
   final int limit;
+
+  /// What [stock] counts, for products with units.
+  final String? unit;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +138,7 @@ class StockBadge extends StatelessWidget {
       return AppBadge('out_of_stock'.tr, color: AppColors.danger);
     }
     return AppBadge(
-      'stock_qty'.tr.replaceAll('@qty', '$stock'),
+      'stock_qty'.tr.replaceAll('@qty', [stock, ?unit].join(' ')),
       color: stock <= limit ? AppColors.warning : AppColors.success,
     );
   }

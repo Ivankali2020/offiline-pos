@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/settings_controller.dart';
+import 'package:abpos/models/product_unit.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -16,12 +17,30 @@ String currencySymbol() {
 /// `12,000 Ks`. Printed receipts format their own amounts.
 String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 
-/// A price for a text field: no separators, and decimals only when it has some.
+/// A price for a text field: no separators, and at most 2 decimals. A cost can
+/// have more, because the price of a box is divided by what is in it.
 String formatForInput(double? value) {
   if (value == null) return '0';
-  return value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toString();
+  final rounded = (value * 100).round() / 100;
+  return rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toString();
+}
+
+/// [stock] base units in the biggest units that fit, `2 Box, 3 Strip, 5 Tablet`.
+/// [units] are smallest first. Without units this is only the number.
+String formatStock(int stock, List<ProductUnit> units) {
+  if (units.isEmpty) return formatNumber(stock);
+
+  final parts = <String>[];
+  num rest = stock;
+  for (final unit in units.reversed) {
+    final count = unit.countIn(rest);
+    if (count <= 0) continue;
+    parts.add('${formatNumber(count)} ${unit.name}');
+    rest -= count * unit.conversionRate;
+  }
+  return parts.isEmpty ? '0 ${units.first.name}' : parts.join(', ');
 }
 
 /// [text], or [fallback] when there is none.

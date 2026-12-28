@@ -2,6 +2,7 @@ import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
+import 'package:abpos/pages/product/product_unit_row.dart';
 import 'package:abpos/pages/product/variant_row.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
@@ -72,6 +73,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             _buildNumbers(product),
             const SizedBox(height: AppSpace.md),
             _buildDetails(product),
+            ?_buildUnits(product),
             if (product.hasVariant) ...[
               const SizedBox(height: AppSpace.md),
               AppSection(
@@ -104,7 +106,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _buildNumbers(Product product) {
-    final stock = formatNumber(_controller.availableStock(product));
+    final stock = [
+      formatNumber(_controller.availableStock(product)),
+      ?product.stockUnit,
+    ].join(' ');
 
     return AppStatGrid({
       'sell_price'.tr: _controller.priceLabel(product),
@@ -127,6 +132,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       trailing: StockBadge(
         stock: _controller.availableStock(product),
         limit: product.stockThreshold,
+        unit: product.stockUnit,
       ),
       child: AppDetails({
         'brand_singular'.tr: product.brandName,
@@ -136,6 +142,39 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         'expired_date'.tr: expiry == null ? null : formatDate(expiry),
         'supplier_singular'.tr: supplier?.name,
       }),
+    );
+  }
+
+  Widget? _buildUnits(Product product) {
+    final units = _controller.unitsOf(product);
+    if (units.isEmpty) return null;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: AppSection(
+        title: 'units'.tr,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The same as the number above when there is only one unit.
+            if (units.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                child: AppDetails({
+                  'stock'.tr: _controller.stockLabel(product),
+                }),
+              ),
+            for (final (index, unit) in units.indexed) ...[
+              if (index > 0) const Divider(),
+              ProductUnitRow(
+                unit: unit,
+                baseName: units.first.name,
+                buyPrice: product.buyPrice,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

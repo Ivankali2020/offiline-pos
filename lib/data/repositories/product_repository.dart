@@ -4,10 +4,12 @@ import 'package:abpos/models/product_attribute_selection.dart';
 
 class ProductRepository {
   static const String _productQuery = '''
-    SELECT p.*, c.name as category_name, b.name as brand_name
+    SELECT p.*, c.name as category_name, b.name as brand_name,
+      u.name as base_unit_name
     FROM products p
     LEFT JOIN categories c ON p.category_id = c.id
     LEFT JOIN brands b ON p.brand_id = b.id
+    LEFT JOIN units u ON p.base_unit_id = u.id
   ''';
 
   Future<List<Product>> findAll() async {
@@ -36,6 +38,11 @@ class ProductRepository {
     return await db.transaction((txn) async {
       await txn.delete(
         'product_attribute_values',
+        where: 'product_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'product_units',
         where: 'product_id = ?',
         whereArgs: [id],
       );
