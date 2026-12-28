@@ -17,7 +17,12 @@ class AppBadge extends StatelessWidget {
         color: color.withValues(alpha: 0.10),
         shape: const StadiumBorder(),
       ),
-      child: Text(label, style: AppText.badge.copyWith(color: color)),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.badge.copyWith(color: color),
+      ),
     );
   }
 }

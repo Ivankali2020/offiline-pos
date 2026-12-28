@@ -207,7 +207,9 @@ class OrderController extends GetxController {
     int? paymentAccountId,
     String? note,
     String? imagePath,
+    DateTime? saleDate,
   }) async {
+    final now = DateTime.now();
     final order = Order(
       invoiceNumber: createInvoiceNumber(),
       sellerId: 1,
@@ -225,8 +227,8 @@ class OrderController extends GetxController {
       changeAmount: changeAmount,
       note: note,
       imagePath: imagePath,
-      createdAt: DateTime.now().toIso8601String(),
-      updatedAt: DateTime.now().toIso8601String(),
+      createdAt: (saleDate ?? now).toIso8601String(),
+      updatedAt: now.toIso8601String(),
     );
     return saveOrderWithProducts(order, products);
   }

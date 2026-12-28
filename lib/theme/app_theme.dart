@@ -204,6 +204,9 @@ abstract final class AppTheme {
         titleTextStyle: AppText.title,
         contentTextStyle: AppText.body,
       ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: AppColors.surface,
+      ),
       dividerTheme: const DividerThemeData(
         color: AppColors.border,
         thickness: 1,

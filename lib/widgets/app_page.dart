@@ -12,11 +12,15 @@ class AppSearch {
     required this.hint,
     required this.onChanged,
     this.canScan = false,
+    this.isPinned = false,
   });
 
   final String hint;
   final ValueChanged<String> onChanged;
   final bool canScan;
+
+  /// Always open, in place of the title.
+  final bool isPinned;
 }
 
 /// The frame of every page: header, body, one optional + button and one
@@ -75,6 +79,7 @@ class _AppPageState extends State<AppPage> {
   Widget build(BuildContext context) {
     final canGoBack = ModalRoute.of(context)?.canPop ?? false;
     final search = widget.search;
+    final isPinned = search?.isPinned ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -87,17 +92,17 @@ class _AppPageState extends State<AppPage> {
               )
             : null,
         titleSpacing: canGoBack ? 0 : AppSpace.lg,
-        title: _isSearching && search != null
+        title: search != null && (_isSearching || isPinned)
             ? AppSearchField(
                 controller: _searchController,
                 hint: search.hint,
                 onChanged: search.onChanged,
                 canScan: search.canScan,
-                autofocus: true,
+                autofocus: !isPinned,
               )
             : _buildTitle(),
         actions: [
-          if (search != null)
+          if (search != null && !isPinned)
             IconButton(
               tooltip: search.hint,
               icon: Icon(
@@ -107,7 +112,7 @@ class _AppPageState extends State<AppPage> {
               onPressed: _toggleSearch,
             ),
           ...widget.actions,
-          const SizedBox(width: 4),
+          if (!isPinned) const SizedBox(width: 4),
         ],
       ),
       body: widget.body,

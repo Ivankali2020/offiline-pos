@@ -1,6 +1,7 @@
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The one main button of a page, with an optional amount next to it.
 class AppBottomActionBar extends StatelessWidget {
@@ -50,9 +51,23 @@ class AppBottomActionBar extends StatelessWidget {
                 Expanded(
                   child: InkWell(
                     onTap: onSummaryTap,
-                    child: AppStat(
-                      label: summaryLabel ?? '',
-                      value: summaryValue,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: AppStat(
+                            label: summaryLabel ?? '',
+                            value: summaryValue,
+                          ),
+                        ),
+                        if (onSummaryTap != null) ...[
+                          const SizedBox(width: AppSpace.sm),
+                          const Icon(
+                            LucideIcons.chevronUp,
+                            size: 18,
+                            color: AppColors.muted,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),

@@ -5,6 +5,7 @@ import 'package:abpos/data/repositories/variant_repository.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
 import 'package:abpos/models/variant.dart';
+import 'package:abpos/utils/formatters.dart';
 
 class ProductController extends GetxController {
   final ProductRepository _repository = ProductRepository();
@@ -110,19 +111,42 @@ class ProductController extends GetxController {
     searchQuery.value = '';
   }
 
+  /// Products whose name or SKU, or the SKU of a variant, contains [query].
+  /// Ignores the filters of the product list.
+  List<Product> searchProducts(String query) {
+    final text = query.trim().toLowerCase();
+    return products.where((product) => _matchesText(product, text)).toList();
+  }
+
+  bool _matchesText(Product product, String text) {
+    bool contains(String? value) =>
+        value?.toLowerCase().contains(text) ?? false;
+
+    return text.isEmpty ||
+        contains(product.name) ||
+        contains(product.sku) ||
+        (product.hasVariant &&
+            variantsOf(product.id).any((variant) => contains(variant.sku)));
+  }
+
+  /// The selling price, or the lowest and highest one of the variants.
+  String priceLabel(Product product) {
+    final prices = product.hasVariant
+        ? variantsOf(product.id).map((variant) => variant.sellPrice).toList()
+        : <double>[];
+    if (prices.isEmpty) return formatMoney(product.sellPrice);
+
+    prices.sort();
+    return prices.first == prices.last
+        ? formatMoney(prices.first)
+        : '${formatNumber(prices.first)} - ${formatMoney(prices.last)}';
+  }
+
   List<Product> get filteredProducts {
-    final query = searchQuery.value.toLowerCase();
+    final query = searchQuery.value.trim().toLowerCase();
 
     return products.where((product) {
-      // Search text filter
-      bool matchesSearch =
-          query.isEmpty ||
-          product.name.toLowerCase().contains(query) ||
-          (product.sku?.toLowerCase().contains(query) ?? false) ||
-          (product.hasVariant &&
-              variantsOf(
-                product.id,
-              ).any((v) => v.sku?.toLowerCase().contains(query) ?? false));
+      final matchesSearch = _matchesText(product, query);
 
       // Brand filter
       bool matchesBrand =

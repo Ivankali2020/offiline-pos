@@ -1,5 +1,5 @@
 import 'package:abpos/controllers/update_controller.dart';
-import 'package:abpos/pages/cart/sale_details_page.dart';
+import 'package:abpos/pages/cart/sell_page.dart';
 import 'package:abpos/pages/dashboard/dashboard_page.dart';
 import 'package:abpos/pages/more/more_page.dart';
 import 'package:abpos/pages/order/order_history_page.dart';
@@ -23,11 +23,7 @@ class _MainShellState extends State<MainShell> {
 
   static const _tabs = [
     (label: 'tab_home', icon: LucideIcons.house, page: DashboardPage()),
-    (
-      label: 'tab_sell',
-      icon: LucideIcons.shoppingCart,
-      page: SaleDetailsPage(),
-    ),
+    (label: 'tab_sell', icon: LucideIcons.shoppingCart, page: SellPage()),
     (label: 'tab_products', icon: LucideIcons.package, page: ProductListPage()),
     (label: 'tab_orders', icon: LucideIcons.history, page: OrderHistoryPage()),
     (label: 'tab_more', icon: LucideIcons.menu, page: MorePage()),

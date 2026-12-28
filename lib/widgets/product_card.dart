@@ -1,0 +1,148 @@
+import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/models/product.dart';
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_list_tile.dart';
+import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/masonry_grid_view.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// The product card of the product list and of both pickers.
+class ProductCard extends StatelessWidget {
+  const ProductCard({
+    super.key,
+    required this.product,
+    required this.stock,
+    required this.price,
+    required this.onTap,
+    this.quantity = 0,
+    this.menu = const [],
+  });
+
+  final Product product;
+  final int stock;
+  final String price;
+
+  /// Null shows the card as not available.
+  final VoidCallback? onTap;
+
+  /// How many are in the cart. Shown when above 0.
+  final int quantity;
+  final List<AppMenuItem> menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = [
+      product.brandName?.trim() ?? '',
+      product.categoryName?.trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(' · ');
+
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: AppCard(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildStock(),
+                  ),
+                ),
+                if (quantity > 0)
+                  Badge(
+                    label: Text('$quantity'),
+                    backgroundColor: AppColors.primary,
+                    largeSize: 22,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    textStyle: AppText.badge,
+                  ),
+                if (menu.isNotEmpty)
+                  SizedBox.square(
+                    dimension: 28,
+                    child: AppMenuButton(items: menu),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              product.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.strong,
+            ),
+            if (detail.isNotEmpty)
+              Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.detail,
+              ),
+            const SizedBox(height: AppSpace.sm),
+            Text(price, style: AppText.strong),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStock() {
+    if (stock <= 0) {
+      return AppBadge('out_of_stock'.tr, color: AppColors.danger);
+    }
+    return AppBadge(
+      'stock_qty'.tr.replaceAll('@qty', '$stock'),
+      color: stock <= product.stockThreshold
+          ? AppColors.warning
+          : AppColors.success,
+    );
+  }
+}
+
+/// Products as cards, in as many columns as fit.
+class ProductGrid extends StatelessWidget {
+  const ProductGrid({
+    super.key,
+    required this.products,
+    required this.itemBuilder,
+  });
+
+  final List<Product> products;
+  final Widget Function(Product product) itemBuilder;
+
+  static const _cardWidth = 190.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (products.isEmpty) {
+      return AppEmptyState(
+        icon: LucideIcons.packageSearch,
+        message: Get.find<ProductController>().products.isEmpty
+            ? 'no_products'.tr
+            : 'no_products_found'.tr,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => MasonryGridView(
+        // Room for the + button under the last row.
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.lg,
+          AppSpace.lg,
+          88,
+        ),
+        crossAxisCount: (constraints.maxWidth / _cardWidth).floor().clamp(2, 6),
+        crossAxisSpacing: AppSpace.sm,
+        mainAxisSpacing: AppSpace.sm,
+        itemCount: products.length,
+        itemBuilder: (context, index) => itemBuilder(products[index]),
+      ),
+    );
+  }
+}

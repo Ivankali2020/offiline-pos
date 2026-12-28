@@ -79,10 +79,21 @@ class AppSection extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(title, style: AppText.strong)),
-              ?trailing,
+              if (trailing != null)
+                // A normal icon button would make the title row twice as high.
+                IconButtonTheme(
+                  data: IconButtonThemeData(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(32),
+                      padding: EdgeInsets.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                  child: trailing!,
+                ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.lg),
           child,
         ],
       ),

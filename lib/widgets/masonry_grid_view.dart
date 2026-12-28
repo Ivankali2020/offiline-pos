@@ -13,8 +13,8 @@ import 'package:flutter/material.dart';
 /// (plus a small cache buffer) are built. This keeps scrolling smooth even
 /// with hundreds of products.
 ///
-/// Each row resolves its height from its **tallest child**, so every card
-/// still renders at its natural height — no fixed aspect-ratio, no overflow.
+/// Each row takes the height of its **tallest child**, and the other cards in
+/// the row stretch to it — no fixed aspect-ratio, no overflow.
 ///
 /// Usage is intentionally similar to [GridView.builder]:
 ///
@@ -79,25 +79,24 @@ class MasonryGridView extends StatelessWidget {
 
         return Padding(
           // Only add bottom spacing between rows, not after the last one
-          padding: EdgeInsets.only(
-            bottom: isLastRow ? 0 : mainAxisSpacing,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var col = 0; col < crossAxisCount; col++) ...[
-                if (col > 0) SizedBox(width: crossAxisSpacing),
-                Expanded(
-                  child: startIndex + col < itemCount
-                      ? Builder(
-                          builder: (c) =>
-                              itemBuilder(c, startIndex + col),
-                        )
-                      // Fill empty cells in the last row so columns stay even
-                      : const SizedBox.shrink(),
-                ),
+          padding: EdgeInsets.only(bottom: isLastRow ? 0 : mainAxisSpacing),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var col = 0; col < crossAxisCount; col++) ...[
+                  if (col > 0) SizedBox(width: crossAxisSpacing),
+                  Expanded(
+                    child: startIndex + col < itemCount
+                        ? Builder(
+                            builder: (c) => itemBuilder(c, startIndex + col),
+                          )
+                        // Fill empty cells in the last row so columns stay even
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },

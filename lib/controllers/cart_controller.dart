@@ -4,14 +4,14 @@ import 'package:abpos/models/product.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
-import 'package:intl/intl.dart';
 
 class CartController extends GetxController {
   final RxList<OrderProduct> items = <OrderProduct>[].obs;
 
   // POS Sale State
-  final RxString invoiceNumber = ''.obs;
-  final Rx<DateTime> saleDate = DateTime.now().obs;
+
+  /// Null means the moment the sale is completed.
+  final Rxn<DateTime> saleDate = Rxn<DateTime>();
   final RxString customerName = ''.obs;
   final RxString customerPhone = ''.obs;
   final RxString note = ''.obs;
@@ -24,17 +24,6 @@ class CartController extends GetxController {
   final RxInt selectedPaymentId = 1.obs;
   final RxnInt selectedPaymentAccountId = RxnInt();
   final RxnString paymentImagePath = RxnString();
-
-  @override
-  void onInit() {
-    super.onInit();
-    generateInvoiceNumber();
-  }
-
-  void generateInvoiceNumber() {
-    final now = DateTime.now();
-    invoiceNumber.value = 'INV-${DateFormat('yyyyMMddHHmmss').format(now)}';
-  }
 
   void addItem(OrderProduct item) {
     final existingIndex = items.indexWhere(
@@ -138,13 +127,13 @@ class CartController extends GetxController {
     customerPhone.value = '';
     note.value = '';
     discountValue.value = 0.0;
+    isPercentageDiscount.value = false;
     deliveryFees.value = 0.0;
     receivedAmount.value = 0.0;
     selectedPaymentId.value = 1;
     selectedPaymentAccountId.value = null;
     paymentImagePath.value = null;
-    generateInvoiceNumber();
-    saleDate.value = DateTime.now();
+    saleDate.value = null;
   }
 
   void selectPayment(int paymentId) {
@@ -185,6 +174,10 @@ class CartController extends GetxController {
 
   int get totalQuantity =>
       items.fold<int>(0, (sum, item) => sum + item.quantity);
+
+  int quantityOfProduct(int? productId) => items
+      .where((item) => item.productId == productId)
+      .fold<int>(0, (sum, item) => sum + item.quantity);
 
   int quantityOfVariant(int? variantId) => items
       .where((item) => item.variantId == variantId)
