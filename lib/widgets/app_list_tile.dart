@@ -98,12 +98,13 @@ class AppListTile extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.lg,
-        AppSpace.md,
-        menu.isEmpty ? AppSpace.lg : 4,
-        AppSpace.md,
-      ),
+      // The menu button brings its own space.
+      padding: menu.isEmpty
+          ? const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.md,
+            )
+          : const EdgeInsets.fromLTRB(AppSpace.lg, 4, 4, 4),
       child: Row(
         children: [
           if (icon != null) ...[

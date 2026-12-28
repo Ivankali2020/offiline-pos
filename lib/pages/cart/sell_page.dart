@@ -81,6 +81,7 @@ class _SellPageState extends State<SellPage> {
           bottomBar: isWide ? null : _buildCartBar(),
           body: isWide
               ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: _buildProducts()),
                     const VerticalDivider(width: 1),
