@@ -49,7 +49,7 @@ These are spread over several repositories and must stay consistent:
 
 - `order_products.profit` is the **line total**, `(price - original_buy_price) * quantity`. Sum it directly; do not multiply by quantity again.
 - `OrderRepository.saveOrderWithProducts` writes the order and reduces stock in one transaction, clamped at 0. It changes the variant row if `variant_id` is set, otherwise the product row.
-- `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. Like sales and returns, it changes the variant row if `variant_id` is set, otherwise the product row.
+- `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. It also copies the line's `cost_price` and `sell_price` to `buy_price` and `sell_price`, except when they are 0. Like sales and returns, it changes the variant row if `variant_id` is set, otherwise the product row.
 - Returns rewrite the original sale: `OrderReturnRepository` lowers `orders.total_price` and the line's `quantity` and `profit`. Orders therefore already show amounts net of returns. `deleteOrderReturn` must reverse each of those changes.
 - Products with variants are saved with price and stock of 0 on the product row; the real values are in `variants`. Read stock through `ProductController.availableStock` or `stockForLine`, not `product.stockQuantity`. Both pickers ask for the variant with `VariantPickerSheet`.
 - Edit variants with `VariantRepository.syncForProduct`, which keeps their ids. Orders and purchases reference those ids, so a variant with history cannot be deleted (`VariantInUseException`).

@@ -67,6 +67,8 @@ class PurchaseRepository {
     return Purchase.fromMap(maps.first);
   }
 
+  /// Adds the products to the stock and gives them the prices of the purchase.
+  /// Does nothing when that was already done.
   Future<void> completePurchase(int purchaseId) async {
     final db = await DBProvider.instance.database;
     await db.transaction((txn) async {
@@ -90,35 +92,30 @@ class PurchaseRepository {
       );
 
       for (final row in items) {
-        final productId = row['product_id'] as int;
+        // Same rule as sales and returns: a variant line changes only the
+        // variant.
         final variantId = row['variant_id'] as int?;
-        final quantity = row['quantity'] as int;
+        final table = variantId == null ? 'products' : 'variants';
 
-        // Same rule as sales and returns: a variant line moves only the
-        // variant's stock.
-        if (variantId != null) {
-          await txn.rawUpdate(
-            '''
-            UPDATE variants
-            SET
-              stock_quantity = stock_quantity + ?,
-              updated_at = ?
-            WHERE id = ?
-            ''',
-            [quantity, DateTime.now().toIso8601String(), variantId],
-          );
-        } else {
-          await txn.rawUpdate(
-            '''
-            UPDATE products
-            SET
-              stock_quantity = stock_quantity + ?,
-              updated_at = ?
-            WHERE id = ?
-            ''',
-            [quantity, DateTime.now().toIso8601String(), productId],
-          );
-        }
+        // A price of 0, for example of free items, keeps the stored price.
+        await txn.rawUpdate(
+          '''
+          UPDATE $table
+          SET
+            stock_quantity = stock_quantity + ?,
+            buy_price = COALESCE(NULLIF(?, 0), buy_price),
+            sell_price = COALESCE(NULLIF(?, 0), sell_price),
+            updated_at = ?
+          WHERE id = ?
+          ''',
+          [
+            row['quantity'],
+            row['cost_price'],
+            row['sell_price'],
+            DateTime.now().toIso8601String(),
+            variantId ?? row['product_id'],
+          ],
+        );
       }
 
       await txn.update(

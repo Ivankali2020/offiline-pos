@@ -62,7 +62,7 @@ class PurchaseController extends GetxController {
   Future<List<PurchaseProduct>> getPurchaseProducts(int purchaseId) =>
       _repository.findProductsByPurchaseId(purchaseId);
 
-  /// Saves a pending purchase. The stock changes in [completePurchase].
+  /// Saves a pending purchase. Stock and prices change in [completePurchase].
   Future<Purchase> createPurchase(
     List<PurchaseProduct> products, {
     required double paidAmount,
@@ -90,7 +90,8 @@ class PurchaseController extends GetxController {
     return (await _repository.findById(id))!;
   }
 
-  /// Adds the products to the stock. Returns the purchase as it is now.
+  /// Adds the products to the stock and updates their prices. Returns the
+  /// purchase as it is now.
   Future<Purchase?> completePurchase(int purchaseId) async {
     await _repository.completePurchase(purchaseId);
     await loadPurchases();

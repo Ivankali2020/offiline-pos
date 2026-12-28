@@ -13,7 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// One purchase. Its main button adds the products to the stock.
+/// One purchase. Its main button adds the products to the stock and updates
+/// their prices.
 class PurchaseDetailPage extends StatefulWidget {
   const PurchaseDetailPage({super.key, required this.purchase});
 
@@ -145,6 +146,8 @@ class _ItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sellPrice = item.sellPrice ?? 0;
+
     return Row(
       children: [
         Expanded(
@@ -157,6 +160,11 @@ class _ItemRow extends StatelessWidget {
                 '${item.quantity} × ${formatMoney(item.costPrice)}',
                 style: AppText.detail,
               ),
+              if (sellPrice > 0)
+                Text(
+                  '${'sell_price'.tr} ${formatMoney(sellPrice)}',
+                  style: AppText.detail,
+                ),
             ],
           ),
         ),
