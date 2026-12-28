@@ -12,8 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// One order of the Orders tab: who bought what, how it was paid, and what it
-/// earned.
+/// One order of the Orders tab: who bought, how it was paid, and what it earned.
 class OrderCard extends StatelessWidget {
   const OrderCard({super.key, required this.order});
 
@@ -34,7 +33,12 @@ class OrderCard extends StatelessWidget {
     return AppCard(
       onTap: _openReceipt,
       // The menu button brings its own space.
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, 4, 4, AppSpace.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.sm,
+        4,
+        AppSpace.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -83,17 +87,8 @@ class OrderCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (summary.items.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    summary.items,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.body,
-                  ),
-                ],
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  padding: EdgeInsets.symmetric(vertical: AppSpace.lg),
                   child: Divider(),
                 ),
                 Row(
@@ -101,6 +96,7 @@ class OrderCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Column(
+                        spacing: AppSpace.sm,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (payment != null)
@@ -119,6 +115,7 @@ class OrderCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpace.md),
                     Column(
+                      spacing: 4,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(

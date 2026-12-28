@@ -1,10 +1,8 @@
 import 'package:abpos/controllers/dashboard_controller.dart';
-import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/data/repositories/dashboard_repository.dart';
 import 'package:abpos/pages/dashboard/dashboard_chart.dart';
 import 'package:abpos/pages/dashboard/metric_card.dart';
-import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/date_range.dart';
@@ -36,70 +34,46 @@ class DashboardPage extends StatelessWidget {
   /// Opens the Products tab with the products that ran out.
   final VoidCallback onOpenOutOfStock;
 
-  static const _wideWidth = 720.0;
-
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<DashboardController>();
 
     return AppPage(
       title: 'dashboard'.tr,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final best = _BestSellers(controller: controller);
-          final recent = _RecentOrders(
-            onSeeAll: () => onOpenOrders(DateRange.all),
-          );
-
-          return ListView(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            children: [
-              _buildQuickActions(),
-              const SizedBox(height: AppSpace.sm),
-              Obx(
-                () => AppDateChips(
-                  range: controller.range.value,
-                  onChanged: controller.applyRange,
-                ),
-              ),
-              const SizedBox(height: AppSpace.sm),
-              Obx(() => _buildMetrics(controller)),
-              const SizedBox(height: AppSpace.sm),
-              Obx(
-                () => AppSection(
-                  title: controller.metric.value.label,
-                  child: DashboardChart(
-                    buckets: controller.buckets.toList(),
-                    metric: controller.metric.value,
-                    onOpenOrders: (bucket) => onOpenOrders(
-                      DateRange(
-                        start: DateUtils.dateOnly(bucket.start),
-                        end: bucket.end,
-                        preset: DateRangePreset.custom,
-                      ),
-                    ),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        children: [
+          _buildQuickActions(),
+          const SizedBox(height: AppSpace.sm),
+          Obx(
+            () => AppDateChips(
+              range: controller.range.value,
+              onChanged: controller.applyRange,
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Obx(() => _buildMetrics(controller)),
+          const SizedBox(height: AppSpace.sm),
+          Obx(
+            () => AppSection(
+              title: controller.metric.value.label,
+              child: DashboardChart(
+                buckets: controller.buckets.toList(),
+                metric: controller.metric.value,
+                onOpenOrders: (bucket) => onOpenOrders(
+                  DateRange(
+                    start: DateUtils.dateOnly(bucket.start),
+                    end: bucket.end,
+                    preset: DateRangePreset.custom,
                   ),
                 ),
               ),
-              _StockAlert(onTap: onOpenOutOfStock),
-              const SizedBox(height: AppSpace.sm),
-              if (constraints.maxWidth >= _wideWidth)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: best),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(child: recent),
-                  ],
-                )
-              else ...[
-                best,
-                const SizedBox(height: AppSpace.sm),
-                recent,
-              ],
-            ],
-          );
-        },
+            ),
+          ),
+          _StockAlert(onTap: onOpenOutOfStock),
+          const SizedBox(height: AppSpace.sm),
+          _BestSellers(controller: controller),
+        ],
       ),
     );
   }
@@ -203,7 +177,15 @@ class _BestSellers extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSection(
       title: 'best_sellers'.tr,
-      trailing: _SeeAll(onTap: () => Get.toNamed(AppRoutes.orderProducts)),
+      trailing: TextButton(
+        onPressed: () => Get.toNamed(AppRoutes.orderProducts),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 36),
+          padding: const EdgeInsets.only(left: AppSpace.sm),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text('see_all'.tr),
+      ),
       child: Obx(() {
         final items = controller.bestSellers;
         if (items.isEmpty) {
@@ -221,148 +203,64 @@ class _BestSellers extends StatelessWidget {
   }
 
   Widget _buildRow(BestSeller item, int most) {
-    return _Row(
-      onTap: () {
-        final product = Get.find<ProductController>().products.firstWhereOrNull(
-          (product) => product.id == item.productId,
-        );
-        if (product == null) return;
-        Get.toNamed(AppRoutes.productDetail, arguments: product);
-      },
-      title: item.name.trim(),
-      value: formatMoney(item.sales),
-      detail: Row(
-        children: [
-          // Compares the pieces, which is also what the list is sorted by.
-          Expanded(
-            child: LinearProgressIndicator(
-              value: item.quantity / most,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-              color: AppColors.primary,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-            ),
-          ),
-          // The same width in every row, or the bars could not be compared.
-          SizedBox(
-            width: 88,
-            child: Text(
-              formatCount('pieces', item.quantity),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: AppText.detail,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecentOrders extends StatelessWidget {
-  const _RecentOrders({required this.onSeeAll});
-
-  final VoidCallback onSeeAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = Get.find<OrderController>();
-
-    return AppSection(
-      title: 'recent_orders'.tr,
-      trailing: _SeeAll(onTap: onSeeAll),
-      child: Obx(() {
-        final orders = controller.orders.take(5);
-        if (orders.isEmpty) {
-          return AppEmptyState(
-            icon: LucideIcons.receipt,
-            message: 'no_orders_yet'.tr,
-          );
-        }
-        return Column(
-          children: [
-            for (final order in orders)
-              _Row(
-                onTap: () => Get.to(() => OrderDetailPage(order: order)),
-                title: switch (controller.summaryOf(order).items) {
-                  '' => order.invoiceNumber,
-                  final items => items,
-                },
-                value: formatMoney(order.totalPrice),
-                detail: Text(
-                  formatDateTime(order.createdAt),
-                  style: AppText.detail,
-                ),
-              ),
-          ],
-        );
-      }),
-    );
-  }
-}
-
-class _SeeAll extends StatelessWidget {
-  const _SeeAll({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(48, 36),
-        padding: const EdgeInsets.only(left: AppSpace.sm),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      child: Text('see_all'.tr),
-    );
-  }
-}
-
-/// A tappable line inside a section.
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.title,
-    required this.value,
-    required this.detail,
-    required this.onTap,
-  });
-
-  final String title;
-  final String value;
-  final Widget detail;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
     return InkWell(
-      onTap: onTap,
+      onTap: () => _openProduct(item),
       borderRadius: BorderRadius.circular(AppSpace.sm),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    title,
+                    item.name.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.body,
                   ),
                 ),
                 const SizedBox(width: AppSpace.md),
-                Text(value, style: AppText.strong),
+                Text(formatMoney(item.sales), style: AppText.strong),
               ],
             ),
-            detail,
+            Row(
+              children: [
+                // Compares the pieces, which the list is also sorted by.
+                Expanded(
+                  child: LinearProgressIndicator(
+                    value: item.quantity / most,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(3),
+                    color: AppColors.primary,
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                  ),
+                ),
+                // The same width in every row, or the bars could not be
+                // compared.
+                SizedBox(
+                  width: 88,
+                  child: Text(
+                    formatCount('pieces', item.quantity),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppText.detail,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
+  }
+
+  void _openProduct(BestSeller item) {
+    final product = Get.find<ProductController>().products.firstWhereOrNull(
+      (product) => product.id == item.productId,
+    );
+    if (product == null) return;
+    Get.toNamed(AppRoutes.productDetail, arguments: product);
   }
 }

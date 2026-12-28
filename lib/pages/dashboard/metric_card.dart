@@ -50,7 +50,9 @@ class MetricCard extends StatelessWidget {
       child: AppCard(
         isSelected: isSelected,
         onTap: onTap,
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
+          spacing: AppSpace.sm,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(

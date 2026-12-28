@@ -29,7 +29,7 @@ class AppListView<T> extends StatelessWidget {
         88,
       ),
       itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
       itemBuilder: (_, index) => itemBuilder(items[index]),
     );
 
