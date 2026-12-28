@@ -34,7 +34,7 @@ class CustomDropdownField<T> extends StatelessWidget {
       // Cuts long names instead of overflowing.
       isExpanded: true,
       hint: hint,
-      style: AppText.body,
+      style: AppText.body.withAppFont(context),
       decoration: InputDecoration(
         labelText: isRequired ? '$label *' : label,
         floatingLabelBehavior: FloatingLabelBehavior.always,
