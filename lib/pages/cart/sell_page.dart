@@ -1,6 +1,7 @@
 import 'package:abpos/controllers/cart_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/pages/cart/cart_panel.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_bottom_sheet.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/product_card.dart';
+import 'package:abpos/widgets/unit_picker_sheet.dart';
 import 'package:abpos/widgets/variant_picker_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -35,7 +37,7 @@ class _SellPageState extends State<SellPage> {
     FocusManager.instance.primaryFocus?.unfocus();
 
     if (!product.hasVariant) {
-      _cart.addProduct(product);
+      await _addInUnit(product);
       return;
     }
 
@@ -47,6 +49,40 @@ class _SellPageState extends State<SellPage> {
       stockOf: (v) => v.stockQuantity - _cart.quantityOfVariant(v.id),
     );
     if (variant != null) _cart.addProduct(product, variant: variant);
+  }
+
+  Future<void> _addInUnit(Product product) async {
+    final units = _products.unitsOf(product);
+    if (units.length < 2) {
+      _cart.addProduct(product, unit: units.firstOrNull);
+      return;
+    }
+
+    final stock =
+        _products.availableStock(product) - _cart.stockTakenFrom(product.id);
+    final scanned = _findScanned(units);
+    final unit = scanned != null && scanned.countIn(stock) > 0
+        ? scanned
+        : await UnitPickerSheet.show(
+            context,
+            product: product,
+            units: units,
+            stock: stock,
+          );
+    if (unit != null) _cart.addProduct(product, unit: unit);
+  }
+
+  /// The unit whose barcode was searched for. Not the base unit, because its
+  /// barcode is the one of the product and may be printed on every pack.
+  ProductUnit? _findScanned(List<ProductUnit> units) {
+    final code = _query.value.trim().toLowerCase();
+    if (code.isEmpty) return null;
+    final matches = units.where(
+      (unit) => unit.barcode?.trim().toLowerCase() == code,
+    );
+    return matches.length == 1 && !matches.single.isBase
+        ? matches.single
+        : null;
   }
 
   void _openCart() {
@@ -109,7 +145,9 @@ class _SellPageState extends State<SellPage> {
         products: _products.searchProducts(_query.value),
         itemBuilder: (product) => Obx(() {
           final quantity = _cart.quantityOfProduct(product.id);
-          final stock = _products.availableStock(product) - quantity;
+          final stock =
+              _products.availableStock(product) -
+              _cart.stockTakenFrom(product.id);
 
           return ProductCard(
             product: product,

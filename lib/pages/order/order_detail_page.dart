@@ -141,6 +141,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             variant: item.variantName?.trim(),
             attributeSummary: describeAttributes(item),
             quantity: item.quantity,
+            unit: item.unitName,
             unitPrice: item.price,
             lineTotal: item.price * item.quantity,
           ),

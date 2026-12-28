@@ -17,6 +17,10 @@ String currencySymbol() {
 /// `12,000 Ks`. Printed receipts format their own amounts.
 String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 
+/// `2 × 1,300 Ks`, or `2 Strip × 1,300 Ks` for a product with units.
+String formatPricedQuantity(int quantity, double price, String? unit) =>
+    '${[quantity, ?unit].join(' ')} × ${formatMoney(price)}';
+
 /// A price for a text field: no separators, and at most 2 decimals. A cost can
 /// have more, because the price of a box is divided by what is in it.
 String formatForInput(double? value) {

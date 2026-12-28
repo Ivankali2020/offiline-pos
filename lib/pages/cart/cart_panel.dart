@@ -1,5 +1,4 @@
 import 'package:abpos/controllers/cart_controller.dart';
-import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -18,7 +17,6 @@ class CartPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = Get.find<CartController>();
-    final products = Get.find<ProductController>();
 
     return Obx(() {
       if (cart.items.isEmpty) {
@@ -35,8 +33,9 @@ class CartPanel extends StatelessWidget {
           for (final (index, item) in cart.items.indexed) ...[
             _CartLine(
               item: item,
-              stock: products.stockForLine(item.productId, item.variantId),
+              max: cart.maxQuantity(item),
               onChange: (delta) => cart.updateQuantity(index, delta),
+              onSet: (quantity) => cart.setQuantity(index, quantity),
             ),
             const Divider(),
           ],
@@ -58,15 +57,17 @@ class CartPanel extends StatelessWidget {
 class _CartLine extends StatelessWidget {
   const _CartLine({
     required this.item,
-    required this.stock,
+    required this.max,
     required this.onChange,
+    required this.onSet,
   });
 
   final OrderProduct item;
 
   /// Null when the product is no longer in the catalog.
-  final int? stock;
+  final int? max;
   final ValueChanged<int> onChange;
+  final ValueChanged<int> onSet;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +89,11 @@ class _CartLine extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.strong,
                 ),
+                if (item.unitName case final unit?)
+                  Text(
+                    formatPricedQuantity(item.quantity, item.price, unit),
+                    style: AppText.detail,
+                  ),
                 Text(
                   formatMoney(item.price * item.quantity),
                   style: AppText.detail,
@@ -97,8 +103,9 @@ class _CartLine extends StatelessWidget {
           ),
           QuantityStepper(
             quantity: item.quantity,
+            max: max,
             onChange: onChange,
-            canAdd: stock == null || item.quantity < stock!,
+            onSet: onSet,
           ),
         ],
       ),

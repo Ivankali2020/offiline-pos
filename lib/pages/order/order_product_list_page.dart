@@ -103,7 +103,7 @@ class _SoldItemCard extends StatelessWidget {
       details: [
         AppFact(
           LucideIcons.shoppingBag,
-          '${item.quantity} × ${formatMoney(item.price)}',
+          formatPricedQuantity(item.quantity, item.price, item.unitName),
         ),
         AppFact(
           LucideIcons.package,

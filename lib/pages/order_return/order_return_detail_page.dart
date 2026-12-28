@@ -130,7 +130,11 @@ class _ReturnedItemRow extends StatelessWidget {
             children: [
               Text(product.label, style: AppText.strong),
               Text(
-                '${product.quantity} × ${formatMoney(product.unitRefundAmount)}',
+                formatPricedQuantity(
+                  product.quantity,
+                  product.unitRefundAmount,
+                  product.unitName,
+                ),
                 style: AppText.detail,
               ),
               if (reason.isNotEmpty)

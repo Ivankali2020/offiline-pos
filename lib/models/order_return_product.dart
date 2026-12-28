@@ -15,6 +15,9 @@ class OrderReturnProduct {
   final String? productName;
   final String? variantName;
 
+  /// The unit it was sold in, or null for a product without units.
+  final String? unitName;
+
   /// `AAA Shirt (Red)`
   String get label {
     final name = productName?.trim() ?? '-';
@@ -36,6 +39,7 @@ class OrderReturnProduct {
     this.updatedAt,
     this.productName,
     this.variantName,
+    this.unitName,
   });
 
   /// The same product with what is refunded for one piece.
@@ -53,6 +57,7 @@ class OrderReturnProduct {
     updatedAt: updatedAt,
     productName: productName,
     variantName: variantName,
+    unitName: unitName,
   );
 
   Map<String, dynamic> toMap() {
@@ -79,13 +84,20 @@ class OrderReturnProduct {
       quantity: map['quantity'] ?? 0,
       individualReason: map['individual_reason'],
       conditionNotes: map['condition_notes'],
-      unitRefundAmount: double.tryParse(map['unit_refund_amount'].toString()) ?? 0.0,
-      totalRefundAmount: double.tryParse(map['total_refund_amount'].toString()) ?? 0.0,
+      unitRefundAmount:
+          double.tryParse(map['unit_refund_amount'].toString()) ?? 0.0,
+      totalRefundAmount:
+          double.tryParse(map['total_refund_amount'].toString()) ?? 0.0,
       isRestocked: map['is_restocked'] == 1,
-      createdAt: map['created_at'] != null ? DateTime.tryParse(map['created_at']) : null,
-      updatedAt: map['updated_at'] != null ? DateTime.tryParse(map['updated_at']) : null,
+      createdAt: map['created_at'] != null
+          ? DateTime.tryParse(map['created_at'])
+          : null,
+      updatedAt: map['updated_at'] != null
+          ? DateTime.tryParse(map['updated_at'])
+          : null,
       productName: map['product_name'],
       variantName: map['variant_name'],
+      unitName: map['unit_name'],
     );
   }
 }

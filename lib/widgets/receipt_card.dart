@@ -267,7 +267,7 @@ class _ItemRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${item.quantity} x ${formatNumber(item.unitPrice)}',
+                  '${item.quantityLabel} x ${formatNumber(item.unitPrice)}',
                   style: textTheme.bodySmall?.copyWith(
                     fontFamily: 'monospace',
                     color: Colors.black54,

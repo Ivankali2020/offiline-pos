@@ -39,6 +39,7 @@ ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
               ? null
               : describeAttributes(item),
           quantity: item.quantity,
+          unit: item.unitName,
           unitPrice: item.price,
           lineTotal: item.price * item.quantity,
         ),

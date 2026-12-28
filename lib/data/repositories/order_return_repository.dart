@@ -38,7 +38,7 @@ class OrderReturnRepository {
     if (results.isEmpty) return null;
 
     final returnProductsResult = await db.rawQuery('''
-      SELECT orp.*, p.name as product_name, v.name as variant_name
+      SELECT orp.*, p.name as product_name, v.name as variant_name, op.unit_name
       FROM order_return_products orp
       LEFT JOIN order_products op ON orp.order_product_id = op.id
       LEFT JOIN products p ON op.product_id = p.id
@@ -106,6 +106,11 @@ class OrderReturnRepository {
         product.withRefund(prices[product.orderProductId]! * share),
     ];
   }
+
+  /// What [quantity] of a sold line is in the stock. The line knows how many
+  /// base units its unit had when it was sold.
+  static int _inStock(int quantity, Map<String, Object?> orderProduct) =>
+      (quantity * (orderProduct['conversion_rate'] as num)).round();
 
   /// Saves a return. The refunds are worked out here, so those of [products]
   /// are ignored.
@@ -199,11 +204,12 @@ class OrderReturnRepository {
            if (opResult.isNotEmpty) {
              final productId = opResult.first['product_id'] as int;
              final variantId = opResult.first['variant_id'] as int?;
+             final stock = _inStock(product.quantity, opResult.first);
 
              if (variantId != null) {
-                await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity + ? WHERE id = ?', [product.quantity, variantId]);
+                await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity + ? WHERE id = ?', [stock, variantId]);
              } else {
-                await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?', [product.quantity, productId]);
+                await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?', [stock, productId]);
              }
            }
         }
@@ -258,12 +264,12 @@ class OrderReturnRepository {
             if (opResult.isNotEmpty) {
               final productId = opResult.first['product_id'] as int;
               final variantId = opResult.first['variant_id'] as int?;
-              final qty = rp['quantity'] as int;
+              final stock = _inStock(rp['quantity'] as int, opResult.first);
 
               if (variantId != null) {
-                 await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity - ? WHERE id = ?', [qty, variantId]);
+                 await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity - ? WHERE id = ?', [stock, variantId]);
               } else {
-                 await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?', [qty, productId]);
+                 await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?', [stock, productId]);
               }
             }
          }

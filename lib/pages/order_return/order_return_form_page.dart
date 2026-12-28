@@ -187,7 +187,11 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
                 children: [
                   Text(product.label, style: AppText.strong),
                   Text(
-                    '${product.quantity} × ${formatMoney(product.price)}',
+                    formatPricedQuantity(
+                      product.quantity,
+                      product.price,
+                      product.unitName,
+                    ),
                     style: AppText.detail,
                   ),
                 ],
@@ -196,8 +200,9 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
             QuantityStepper(
               quantity: line.quantity,
               canBeZero: true,
-              canAdd: line.quantity < product.quantity,
+              max: product.quantity,
               onChange: (delta) => setState(() => line.quantity += delta),
+              onSet: (quantity) => setState(() => line.quantity = quantity),
             ),
           ],
         ),

@@ -10,6 +10,9 @@ class ReceiptItem {
   final String? variant;
   final String? attributeSummary;
   final int quantity;
+
+  /// What [quantity] counts, or null for a product without units.
+  final String? unit;
   final double unitPrice;
   final double lineTotal;
 
@@ -18,9 +21,13 @@ class ReceiptItem {
     this.variant,
     this.attributeSummary,
     required this.quantity,
+    this.unit,
     required this.unitPrice,
     required this.lineTotal,
   });
+
+  /// `2`, or `2 Strip` for a product with units.
+  String get quantityLabel => [quantity, ?unit].join(' ');
 }
 
 /// A stateless widget that renders a receipt layout with one logical pixel for
@@ -349,7 +356,7 @@ class ThermalReceiptWidget extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 1),
             child: Text(
-              '${item.quantity} x ${_fmt(item.unitPrice)}',
+              '${item.quantityLabel} x ${_fmt(item.unitPrice)}',
               style: _itemDetail,
             ),
           ),

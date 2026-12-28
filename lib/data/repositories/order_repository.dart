@@ -45,7 +45,8 @@ class OrderRepository {
         SELECT
           op.order_id, op.quantity, op.total_refunded_amount,
           $netProfit AS profit,
-          TRIM(p.name) || IFNULL(' (' || TRIM(v.name) || ')', '') || ' ×' || op.quantity AS label
+          TRIM(p.name) || IFNULL(' (' || TRIM(v.name) || ')', '') || ' ×' || op.quantity
+            || IFNULL(' ' || op.unit_name, '') AS label
         FROM order_products op
         JOIN $paidShares s ON s.order_id = op.order_id
         LEFT JOIN products p ON p.id = op.product_id
@@ -114,12 +115,12 @@ class OrderRepository {
         if (item.variantId != null) {
           await txn.rawUpdate(
             'UPDATE variants SET stock_quantity = MAX(0, stock_quantity - ?) WHERE id = ?',
-            [item.quantity, item.variantId],
+            [item.baseQuantity, item.variantId],
           );
         } else {
           await txn.rawUpdate(
             'UPDATE products SET stock_quantity = MAX(0, stock_quantity - ?) WHERE id = ?',
-            [item.quantity, item.productId],
+            [item.baseQuantity, item.productId],
           );
         }
       }
