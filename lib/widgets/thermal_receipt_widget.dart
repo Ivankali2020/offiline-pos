@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:abpos/models/receipt_paper.dart';
 import 'package:barcode_widget/barcode_widget.dart' as bw;
 import 'package:flutter/material.dart';
 
@@ -20,8 +23,8 @@ class ReceiptItem {
   });
 }
 
-/// A stateless widget that renders a receipt layout at exactly 576 logical
-/// pixels wide — the native dot-width of an 80 mm thermal printer at 203 DPI.
+/// A stateless widget that renders a receipt layout with one logical pixel for
+/// each dot of the printer: 576 wide on 80 mm paper and 384 on 58 mm.
 ///
 /// **Design rules enforced:**
 /// - Background: `Colors.white` — no transparency, no grey.
@@ -34,6 +37,7 @@ class ReceiptItem {
 class ThermalReceiptWidget extends StatelessWidget {
   const ThermalReceiptWidget({
     super.key,
+    required this.paper,
     required this.storeName,
     required this.receiptHeader,
     required this.receiptFooter,
@@ -72,6 +76,7 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.labelThankYou,
   });
 
+  final ReceiptPaper paper;
   final String storeName;
   final String receiptHeader;
   final String receiptFooter;
@@ -111,45 +116,32 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String labelThankYou;
 
   // ─── Text styles ──────────────────────────────────────────────────────
-  static const _base = TextStyle(
-    fontFamily: 'monospace',
-    fontSize: 22,
-    color: Colors.black,
-    height: 1.3,
-    decoration: TextDecoration.none,
-    letterSpacing: 0,
-  );
+  TextStyle _style(
+    double size, {
+    FontWeight? weight,
+    double letterSpacing = 0,
+  }) {
+    return TextStyle(
+      fontFamily: 'monospace',
+      fontSize: size * paper.textScale,
+      fontWeight: weight,
+      color: Colors.black,
+      height: 1.3,
+      decoration: TextDecoration.none,
+      letterSpacing: letterSpacing,
+    );
+  }
 
-  static final _storeTitle = _base.copyWith(
-    fontSize: 36,
-    fontWeight: FontWeight.w900,
-    letterSpacing: 1.0,
-  );
-
-  static final _sectionHeader = _base.copyWith(
-    fontSize: 24,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 0.8,
-  );
-
-  static final _headerSub = _base.copyWith(fontSize: 20);
-
-  static final _itemName = _base.copyWith(
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-  );
-
-  static final _itemDetail = _base.copyWith(fontSize: 20);
-
-  static final _totalLabel = _base.copyWith(
-    fontSize: 28,
-    fontWeight: FontWeight.w900,
-  );
-
-  static final _footerStyle = _base.copyWith(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-  );
+  TextStyle get _base => _style(22);
+  TextStyle get _storeTitle =>
+      _style(36, weight: FontWeight.w900, letterSpacing: 1.0);
+  TextStyle get _sectionHeader =>
+      _style(24, weight: FontWeight.w800, letterSpacing: 0.8);
+  TextStyle get _headerSub => _style(20);
+  TextStyle get _itemName => _style(22, weight: FontWeight.w700);
+  TextStyle get _itemDetail => _style(20);
+  TextStyle get _totalLabel => _style(28, weight: FontWeight.w900);
+  TextStyle get _footerStyle => _style(22, weight: FontWeight.w600);
 
   // ─── Divider ──────────────────────────────────────────────────────────
   static const String _dash = '- ';
@@ -197,9 +189,16 @@ class ThermalReceiptWidget extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 1),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: ts),
+          // On small paper a long label gives way to the amount.
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ts,
+            ),
+          ),
           Text(value, style: ts),
         ],
       ),
@@ -207,13 +206,15 @@ class ThermalReceiptWidget extends StatelessWidget {
   }
 
   // ─── Build ────────────────────────────────────────────────────────────
+  static const double _margin = 8;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 576.0,
+      width: paper.dots,
       child: Container(
         color: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: _margin, vertical: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -289,10 +290,10 @@ class ThermalReceiptWidget extends StatelessWidget {
               child: bw.BarcodeWidget(
                 barcode: bw.Barcode.code128(),
                 data: invoiceNumber,
-                width: 400,
+                width: math.min(400, paper.dots - 2 * _margin),
                 height: 80,
                 drawText: true,
-                style: _base.copyWith(fontSize: 18),
+                style: _style(18),
               ),
             ),
             const SizedBox(height: 4),

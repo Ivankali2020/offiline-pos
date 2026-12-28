@@ -1,6 +1,7 @@
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/models/receipt_paper.dart';
 import 'package:abpos/models/settings.dart';
 import 'package:abpos/pages/settings/receipt_preview.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -13,6 +14,7 @@ import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_link_group.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/confirm_action.dart';
+import 'package:abpos/widgets/form/app_choice_cards.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -33,6 +35,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _address = TextEditingController();
   final _receiptHeader = TextEditingController();
   final _receiptFooter = TextEditingController();
+  final _paper = ReceiptPaper.mm80.obs;
   late final Worker _settingsWorker;
   bool _isSaving = false;
 
@@ -61,6 +64,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _address.text = settings.receiptAddress ?? '';
     _receiptHeader.text = settings.receiptHeader ?? '';
     _receiptFooter.text = settings.receiptFooter ?? '';
+    _paper.value = settings.paper;
   }
 
   Future<void> _save() async {
@@ -80,6 +84,7 @@ class _SettingsPageState extends State<SettingsPage> {
           currencyCode: current?.currencyCode ?? 'MMK',
           currencySymbol: current?.currencySymbol ?? 'Ks',
           taxRate: current?.taxRate ?? 0,
+          paper: _paper.value,
           receiptHeader: _receiptHeader.text.trim(),
           receiptFooter: _receiptFooter.text.trim(),
           defaultPaymentId: current?.defaultPaymentId,
@@ -144,23 +149,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget _buildLanguage() {
     return AppSection(
       title: 'language'.tr,
-      child: Row(
-        spacing: AppSpace.md,
-        children: [
-          for (final MapEntry(key: locale, value: name)
-              in LanguageService.names.entries)
-            Expanded(
-              child: AppCard(
-                isSelected: locale == Get.locale,
-                onTap: () => LanguageService.change(locale),
-                child: Text(
-                  name,
-                  textAlign: TextAlign.center,
-                  style: AppText.strong,
-                ),
-              ),
-            ),
-        ],
+      child: AppChoiceCards(
+        options: LanguageService.names,
+        selected: Get.locale,
+        onSelected: LanguageService.change,
       ),
     );
   }
@@ -199,6 +191,17 @@ class _SettingsPageState extends State<SettingsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.xl,
         children: [
+          Obx(
+            () => AppChoiceCards(
+              label: 'paper_size'.tr,
+              options: {
+                for (final paper in ReceiptPaper.values)
+                  paper: '${paper.width} mm',
+              },
+              selected: _paper.value,
+              onSelected: _paper.call,
+            ),
+          ),
           CustomTextField(
             controller: _receiptHeader,
             label: 'receipt_header'.tr,

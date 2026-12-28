@@ -1,3 +1,5 @@
+import 'package:abpos/models/receipt_paper.dart';
+
 class Settings {
   final int? id;
   final int? sellerId;
@@ -10,6 +12,7 @@ class Settings {
   final String? receiptFooter;
   final int? defaultPaymentId;
   final double taxRate;
+  final ReceiptPaper paper;
   final String? createdAt;
   final String? updatedAt;
 
@@ -25,6 +28,7 @@ class Settings {
     this.receiptFooter,
     this.defaultPaymentId,
     required this.taxRate,
+    required this.paper,
     this.createdAt,
     this.updatedAt,
   });
@@ -42,6 +46,7 @@ class Settings {
       receiptFooter: map['receipt_footer'] as String?,
       defaultPaymentId: map['default_payment_id'] as int?,
       taxRate: (map['tax_rate'] as num).toDouble(),
+      paper: ReceiptPaper.ofWidth(map['paper_size'] as int?),
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
     );
@@ -60,6 +65,7 @@ class Settings {
       'receipt_footer': receiptFooter,
       'default_payment_id': defaultPaymentId,
       'tax_rate': taxRate,
+      'paper_size': paper.width,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

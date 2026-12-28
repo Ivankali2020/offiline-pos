@@ -316,6 +316,7 @@ CREATE TABLE settings (
   receipt_footer TEXT,
   default_payment_id INTEGER,
   tax_rate REAL NOT NULL DEFAULT 0,
+  paper_size INTEGER NOT NULL DEFAULT 80,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (seller_id) REFERENCES sellers(id),

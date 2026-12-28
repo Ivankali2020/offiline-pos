@@ -334,6 +334,7 @@ class DBProvider {
     await _database!.execute(createPurchasePaymentTable);
     await _ensureExpenseTransactionType(_database!);
     await _ensureExpiredDateColumns(_database!);
+    await _ensurePaperSizeColumn(_database!);
     return _database!;
   }
 
@@ -346,6 +347,16 @@ class DBProvider {
     try {
       await db.execute(
         "ALTER TABLE expanses ADD COLUMN transaction_type TEXT NOT NULL DEFAULT 'expense'",
+      );
+    } catch (_) {
+      // Column already exists — safe to ignore
+    }
+  }
+
+  Future<void> _ensurePaperSizeColumn(Database db) async {
+    try {
+      await db.execute(
+        'ALTER TABLE settings ADD COLUMN paper_size INTEGER NOT NULL DEFAULT 80',
       );
     } catch (_) {
       // Column already exists — safe to ignore

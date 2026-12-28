@@ -4,6 +4,7 @@ import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:abpos/models/receipt_paper.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
 import 'package:get/get.dart';
@@ -13,6 +14,7 @@ ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
   final settings = Get.find<SettingsController>().settings.value;
 
   return ThermalReceiptWidget(
+    paper: settings?.paper ?? ReceiptPaper.mm80,
     storeName: textOr(settings?.storeName, 'AB POS'),
     receiptHeader: textOr(settings?.receiptHeader, 'thermal_sales_receipt'.tr),
     receiptFooter: textOr(settings?.receiptFooter, 'please_come_again'.tr),
@@ -79,6 +81,7 @@ ThermalReceiptWidget buildPurchaseReceipt(
   final due = formatNumber(purchase.dueAmount);
 
   return ThermalReceiptWidget(
+    paper: settings?.paper ?? ReceiptPaper.mm80,
     storeName: textOr(settings?.storeName, 'AB POS'),
     receiptHeader: textOr(settings?.receiptHeader, 'purchase_receipt'.tr),
     receiptFooter: textOr(
