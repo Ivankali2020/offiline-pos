@@ -153,11 +153,22 @@ class ProductController extends GetxController {
   }
 
   /// The selling price, or the lowest and highest one of the variants.
-  String priceLabel(Product product) {
+  String priceLabel(Product product) =>
+      _priceRange(product, product.sellPrice, (variant) => variant.sellPrice);
+
+  /// Like [priceLabel], for the buying price.
+  String costLabel(Product product) =>
+      _priceRange(product, product.buyPrice, (variant) => variant.buyPrice);
+
+  String _priceRange(
+    Product product,
+    double ownPrice,
+    double Function(Variant variant) priceOf,
+  ) {
     final prices = product.hasVariant
-        ? variantsOf(product.id).map((variant) => variant.sellPrice).toList()
+        ? variantsOf(product.id).map(priceOf).toList()
         : <double>[];
-    if (prices.isEmpty) return formatMoney(product.sellPrice);
+    if (prices.isEmpty) return formatMoney(ownPrice);
 
     prices.sort();
     return prices.first == prices.last

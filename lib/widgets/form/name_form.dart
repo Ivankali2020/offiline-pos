@@ -72,6 +72,7 @@ class _NameFormState extends State<NameForm> {
     return Form(
       key: _formKey,
       child: Column(
+        spacing: AppSpace.xl,
         children: [
           CustomTextField(
             controller: _name,
@@ -81,13 +82,11 @@ class _NameFormState extends State<NameForm> {
                 ? 'required_field'.tr
                 : null,
           ),
-          const SizedBox(height: AppSpace.lg),
           CustomTextField(
             controller: _description,
             label: 'description'.tr,
             maxLines: 3,
           ),
-          const SizedBox(height: AppSpace.lg),
           FormActionButtons(onConfirm: _save, isLoading: _isSaving),
         ],
       ),

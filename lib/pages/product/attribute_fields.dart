@@ -4,6 +4,7 @@ import 'package:abpos/controllers/attribute_controller.dart';
 import 'package:abpos/models/attribute.dart';
 import 'package:abpos/models/attribute_value.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/form/add_button.dart';
 import 'package:abpos/widgets/form/custom_dropdown_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -234,23 +235,5 @@ class _AttributeFieldsState extends State<AttributeFields> {
     final hex = code?.trim().replaceFirst('#', '') ?? '';
     final value = hex.length == 6 ? int.tryParse('FF$hex', radix: 16) : null;
     return value == null ? null : Color(value);
-  }
-}
-
-/// Adds a line to the list above it.
-class AddButton extends StatelessWidget {
-  const AddButton({super.key, required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton.icon(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(padding: EdgeInsets.zero),
-      icon: const Icon(LucideIcons.plus, size: 18),
-      label: Text(label),
-    );
   }
 }

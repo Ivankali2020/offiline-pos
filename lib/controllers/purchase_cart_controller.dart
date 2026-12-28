@@ -2,159 +2,93 @@ import 'package:abpos/models/product.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
+/// The products of a purchase that is not saved yet.
 class PurchaseCartController extends GetxController {
   final RxList<PurchaseProduct> items = <PurchaseProduct>[].obs;
-  final RxString invoiceNumber = ''.obs;
-  final Rx<DateTime> purchaseDate = DateTime.now().obs;
-  final RxString note = ''.obs;
-  final RxDouble paidAmount = 0.0.obs;
 
-  @override
-  void onInit() {
-    super.onInit();
-    generateInvoiceNumber();
-  }
+  double get totalAmount => items.fold(0, (sum, item) => sum + item.totalCost);
 
-  void generateInvoiceNumber() {
-    final now = DateTime.now();
-    invoiceNumber.value = 'PUR-${DateFormat('yyyyMMddHHmmss').format(now)}';
-  }
+  int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
 
-  void addProduct(
-    Product product, {
-    int quantity = 1,
-    Variant? variant,
-    double? costPrice,
-    double? sellPrice,
-  }) {
-    final existingIndex = items.indexWhere(
-      (item) =>
-          item.productId == (product.id ?? 0) && item.variantId == variant?.id,
-    );
-    final unitCost = costPrice ?? variant?.buyPrice ?? product.buyPrice;
-    final unitSellPrice = sellPrice ?? variant?.sellPrice ?? product.sellPrice;
-    if (existingIndex >= 0) {
-      final current = items[existingIndex];
-      final nextQuantity = current.quantity + quantity;
-      items[existingIndex] = PurchaseProduct(
-        id: current.id,
-        purchaseId: current.purchaseId,
-        productId: current.productId,
-        variantId: current.variantId,
-        quantity: nextQuantity,
-        costPrice: unitCost,
-        sellPrice: unitSellPrice,
-        totalCost: unitCost * nextQuantity,
-        createdAt: current.createdAt,
-        updatedAt: DateTime.now().toIso8601String(),
-        productName: current.productName,
-        variantName: current.variantName,
+  /// How many of a product are picked, all its variants together.
+  int quantityOfProduct(int? productId) => items
+      .where((item) => item.productId == productId)
+      .fold(0, (sum, item) => sum + item.quantity);
+
+  PurchaseProduct? find(Product product, [Variant? variant]) =>
+      items.firstWhereOrNull(
+        (item) => item.productId == product.id && item.variantId == variant?.id,
       );
+
+  /// Adds a product, or changes its line when it is already picked.
+  void setProduct(Product product, Variant? variant, PurchaseLine line) {
+    final picked = find(product, variant);
+    if (picked != null) {
+      updateLine(items.indexOf(picked), line);
       return;
     }
 
     items.add(
-      PurchaseProduct(
-        purchaseId: 0,
+      _build(
+        line,
         productId: product.id ?? 0,
         variantId: variant?.id,
-        quantity: quantity,
-        costPrice: unitCost,
-        sellPrice: unitSellPrice,
-        totalCost: unitCost * quantity,
-        createdAt: DateTime.now().toIso8601String(),
-        updatedAt: DateTime.now().toIso8601String(),
         productName: product.name,
         variantName: variant?.name,
       ),
     );
   }
 
+  void updateLine(int index, PurchaseLine line) {
+    final item = items[index];
+    items[index] = _build(
+      line,
+      productId: item.productId,
+      variantId: item.variantId,
+      productName: item.productName,
+      variantName: item.variantName,
+    );
+  }
+
+  /// Removes the line when nothing is left.
   void updateQuantity(int index, int delta) {
     final item = items[index];
-    final nextQuantity = item.quantity + delta;
-    if (nextQuantity <= 0) {
-      items.removeAt(index);
-      return;
-    }
-    items[index] = PurchaseProduct(
-      id: item.id,
-      purchaseId: item.purchaseId,
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: nextQuantity,
-      costPrice: item.costPrice,
-      sellPrice: item.sellPrice,
-      totalCost: item.costPrice * nextQuantity,
-      createdAt: item.createdAt,
-      updatedAt: DateTime.now().toIso8601String(),
-      productName: item.productName,
-      variantName: item.variantName,
-    );
-  }
-
-  void updateCostPrice(int index, double costPrice) {
-    final item = items[index];
-    items[index] = PurchaseProduct(
-      id: item.id,
-      purchaseId: item.purchaseId,
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: item.quantity,
-      costPrice: costPrice,
-      sellPrice: item.sellPrice,
-      totalCost: costPrice * item.quantity,
-      createdAt: item.createdAt,
-      updatedAt: DateTime.now().toIso8601String(),
-      productName: item.productName,
-      variantName: item.variantName,
-    );
-  }
-
-  void updateLine(
-    int index, {
-    required int quantity,
-    required double costPrice,
-    required double sellPrice,
-  }) {
-    final item = items[index];
+    final quantity = item.quantity + delta;
     if (quantity <= 0) {
       items.removeAt(index);
       return;
     }
-    items[index] = PurchaseProduct(
-      id: item.id,
-      purchaseId: item.purchaseId,
-      productId: item.productId,
-      variantId: item.variantId,
+    updateLine(index, (
       quantity: quantity,
-      costPrice: costPrice,
-      sellPrice: sellPrice,
-      totalCost: costPrice * quantity,
-      createdAt: item.createdAt,
-      updatedAt: DateTime.now().toIso8601String(),
-      productName: item.productName,
-      variantName: item.variantName,
+      costPrice: item.costPrice,
+      sellPrice: item.sellPrice ?? 0,
+    ));
+  }
+
+  void clearCart() => items.clear();
+
+  PurchaseProduct _build(
+    PurchaseLine line, {
+    required int productId,
+    required int? variantId,
+    required String? productName,
+    required String? variantName,
+  }) {
+    final now = DateTime.now().toIso8601String();
+    return PurchaseProduct(
+      // Set when the purchase is saved.
+      purchaseId: 0,
+      productId: productId,
+      variantId: variantId,
+      quantity: line.quantity,
+      costPrice: line.costPrice,
+      sellPrice: line.sellPrice,
+      totalCost: line.costPrice * line.quantity,
+      createdAt: now,
+      updatedAt: now,
+      productName: productName,
+      variantName: variantName,
     );
   }
-
-  void removeItem(PurchaseProduct item) {
-    items.remove(item);
-  }
-
-  void clearCart() {
-    items.clear();
-    note.value = '';
-    paidAmount.value = 0.0;
-    purchaseDate.value = DateTime.now();
-    generateInvoiceNumber();
-  }
-
-  double get totalAmount => items.fold(0, (sum, item) => sum + item.totalCost);
-
-  double get dueAmount => totalAmount - paidAmount.value;
-
-  int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
 }

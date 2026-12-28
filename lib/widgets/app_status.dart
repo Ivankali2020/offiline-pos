@@ -1,6 +1,7 @@
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 /// Small coloured label for a status.
 class AppBadge extends StatelessWidget {
@@ -23,6 +24,28 @@ class AppBadge extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: AppText.badge.copyWith(color: color),
       ),
+    );
+  }
+}
+
+/// The status of an order, a return or a purchase.
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(this.status, {super.key});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = this.status.trim().toLowerCase();
+    if (status.isEmpty) return const SizedBox.shrink();
+
+    return AppBadge(
+      status.tr,
+      color: switch (status) {
+        'completed' || 'delivered' => AppColors.success,
+        'cancelled' => AppColors.danger,
+        _ => AppColors.warning,
+      },
     );
   }
 }

@@ -18,6 +18,9 @@ abstract final class AppSpace {
   static const double sm = 8;
   static const double md = 12;
   static const double lg = 16;
+
+  /// Between the fields of a form, whose labels sit on the border.
+  static const double xl = 24;
 }
 
 abstract final class AppRadius {

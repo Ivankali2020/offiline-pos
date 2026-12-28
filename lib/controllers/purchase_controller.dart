@@ -1,14 +1,34 @@
+import 'dart:math';
+
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/data/repositories/purchase_repository.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+/// Which purchases to show. One is pending until its products are added to the
+/// stock.
+enum PurchaseFilter {
+  all,
+  pending,
+  completed;
+
+  String get label => name.tr;
+
+  bool matches(Purchase purchase) => switch (this) {
+    all => true,
+    pending => !purchase.isCompleted,
+    completed => purchase.isCompleted,
+  };
+}
 
 class PurchaseController extends GetxController {
   final PurchaseRepository _repository = PurchaseRepository();
   final RxList<Purchase> purchases = <Purchase>[].obs;
-  final RxString invoiceFilter = ''.obs;
+  final RxString searchQuery = ''.obs;
+  final Rx<PurchaseFilter> filter = PurchaseFilter.all.obs;
 
   @override
   void onInit() {
@@ -17,56 +37,61 @@ class PurchaseController extends GetxController {
   }
 
   Future<void> loadPurchases() async {
-    final items = await _repository.findAll();
-    purchases.assignAll(items);
+    purchases.assignAll(await _repository.findAll());
   }
 
   List<Purchase> get filteredPurchases {
-    final query = invoiceFilter.value.trim().toLowerCase();
-    if (query.isEmpty) return purchases;
-    return purchases.where((purchase) {
-      return purchase.invoiceNumber.toLowerCase().contains(query) ||
-          purchase.status.toLowerCase().contains(query) ||
-          (purchase.note?.toLowerCase().contains(query) ?? false);
-    }).toList();
+    final query = searchQuery.value.trim().toLowerCase();
+    bool matches(String? value) =>
+        value?.toLowerCase().contains(query) ?? false;
+
+    return purchases
+        .where(
+          (purchase) =>
+              filter.value.matches(purchase) &&
+              (query.isEmpty ||
+                  matches(purchase.invoiceNumber) ||
+                  matches(purchase.supplierName) ||
+                  matches(purchase.note)),
+        )
+        .toList();
   }
 
-  double get filteredTotalAmount =>
-      filteredPurchases.fold(0, (sum, purchase) => sum + purchase.totalAmount);
+  int count(PurchaseFilter filter) => purchases.where(filter.matches).length;
 
-  Future<List<PurchaseProduct>> getPurchaseProducts(int purchaseId) {
-    return _repository.findProductsByPurchaseId(purchaseId);
-  }
+  Future<List<PurchaseProduct>> getPurchaseProducts(int purchaseId) =>
+      _repository.findProductsByPurchaseId(purchaseId);
 
+  /// Saves a pending purchase. The stock changes in [completePurchase].
   Future<Purchase> createPurchase(
-    Purchase purchase,
-    List<PurchaseProduct> products,
-  ) async {
-    final purchaseId = await _repository.savePurchaseWithProducts(
-      purchase,
+    List<PurchaseProduct> products, {
+    required double paidAmount,
+    int? supplierId,
+    String? note,
+  }) async {
+    final now = DateTime.now();
+    final total = products.fold(0.0, (sum, item) => sum + item.totalCost);
+    final id = await _repository.savePurchaseWithProducts(
+      Purchase(
+        invoiceNumber: 'PUR-${DateFormat('yyyyMMddHHmmss').format(now)}',
+        sellerId: 1,
+        supplierId: supplierId,
+        totalAmount: total,
+        paidAmount: paidAmount,
+        dueAmount: max(0, total - paidAmount),
+        status: 'pending',
+        note: note,
+        createdAt: now.toIso8601String(),
+        updatedAt: now.toIso8601String(),
+      ),
       products,
     );
     await loadPurchases();
-    final saved = await _repository.findById(purchaseId);
-    return saved ??
-        Purchase(
-          id: purchaseId,
-          invoiceNumber: purchase.invoiceNumber,
-          sellerId: purchase.sellerId,
-          supplierId: purchase.supplierId,
-          totalAmount: purchase.totalAmount,
-          paidAmount: purchase.paidAmount,
-          dueAmount: purchase.dueAmount,
-          status: purchase.status,
-          note: purchase.note,
-          createdAt: purchase.createdAt,
-          updatedAt: purchase.updatedAt,
-        );
+    return (await _repository.findById(id))!;
   }
 
-  Future<Purchase?> reloadPurchase(int id) => _repository.findById(id);
-
-  Future<void> completePurchase(int purchaseId) async {
+  /// Adds the products to the stock. Returns the purchase as it is now.
+  Future<Purchase?> completePurchase(int purchaseId) async {
     await _repository.completePurchase(purchaseId);
     await loadPurchases();
     if (Get.isRegistered<ProductController>()) {
@@ -75,5 +100,6 @@ class PurchaseController extends GetxController {
     if (Get.isRegistered<DashboardController>()) {
       await Get.find<DashboardController>().loadMetrics();
     }
+    return _repository.findById(purchaseId);
   }
 }

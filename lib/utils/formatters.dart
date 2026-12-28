@@ -42,6 +42,9 @@ String formatCount(String noun, int count) => count == 1
 
 String formatDate(DateTime value) => DateFormat('dd MMM yyyy').format(value);
 
+/// `March 2026`
+String formatMonth(DateTime value) => DateFormat('MMMM yyyy').format(value);
+
 String formatTime(DateTime value) => DateFormat('hh:mm a').format(value);
 
 /// `Today`, `Yesterday` or the date.

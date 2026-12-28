@@ -4,6 +4,7 @@ import 'package:abpos/models/order_product.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/quantity_stepper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -70,7 +71,6 @@ class _CartLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final variant = item.variantName?.trim() ?? '';
-    final isFull = stock != null && item.quantity >= stock!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -95,26 +95,10 @@ class _CartLine extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            // The last one removes the line.
-            icon: Icon(
-              item.quantity == 1 ? LucideIcons.trash2 : LucideIcons.minus,
-              size: 18,
-              color: item.quantity == 1 ? AppColors.danger : AppColors.text,
-            ),
-            onPressed: () => onChange(-1),
-          ),
-          SizedBox(
-            width: 32,
-            child: Text(
-              '${item.quantity}',
-              textAlign: TextAlign.center,
-              style: AppText.strong,
-            ),
-          ),
-          IconButton(
-            icon: const Icon(LucideIcons.plus, size: 18),
-            onPressed: isFull ? null : () => onChange(1),
+          QuantityStepper(
+            quantity: item.quantity,
+            onChange: onChange,
+            canAdd: stock == null || item.quantity < stock!,
           ),
         ],
       ),

@@ -100,11 +100,8 @@ class AppListTile extends StatelessWidget {
       onTap: onTap,
       // The menu button brings its own space.
       padding: menu.isEmpty
-          ? const EdgeInsets.symmetric(
-              horizontal: AppSpace.lg,
-              vertical: AppSpace.md,
-            )
-          : const EdgeInsets.fromLTRB(AppSpace.lg, 4, 4, 4),
+          ? const EdgeInsets.all(AppSpace.lg)
+          : const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, 4, AppSpace.md),
       child: Row(
         children: [
           if (icon != null) ...[
@@ -115,6 +112,7 @@ class AppListTile extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpace.sm,
               children: [
                 Text(
                   title,

@@ -1,13 +1,11 @@
 import 'package:abpos/controllers/brand_controller.dart';
 import 'package:abpos/controllers/category_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
-import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/data/repositories/variant_repository.dart';
 import 'package:abpos/models/brand.dart';
 import 'package:abpos/models/category.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
-import 'package:abpos/models/supplier.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/pages/product/attribute_fields.dart';
 import 'package:abpos/pages/product/variant_form.dart';
@@ -20,13 +18,14 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/form/add_button.dart';
 import 'package:abpos/widgets/form/barcode_scanner_button.dart';
 import 'package:abpos/widgets/form/custom_date_field.dart';
 import 'package:abpos/widgets/form/custom_nav_selector.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
+import 'package:abpos/widgets/form/supplier_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Adds a product, or edits the [Product] given as route argument.
 class ProductFormPage extends StatefulWidget {
@@ -471,37 +470,15 @@ class _ProductFormPageState extends State<ProductFormPage> {
   }
 
   Widget _buildMore() {
-    final supplier = Get.find<SupplierController>().suppliers.firstWhereOrNull(
-      (supplier) => supplier.id == _supplierId,
-    );
-
     return AppSection(
       title: 'more_details'.tr,
       isCollapsible: true,
       child: Column(
         spacing: AppSpace.lg,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: CustomNavSelector(
-                  label: 'supplier_singular'.tr,
-                  value: supplier?.name ?? '',
-                  onTap: () async {
-                    final supplier = await _pick<Supplier>(AppRoutes.suppliers);
-                    if (supplier != null) {
-                      setState(() => _supplierId = supplier.id);
-                    }
-                  },
-                ),
-              ),
-              if (_supplierId != null)
-                IconButton(
-                  tooltip: 'remove'.tr,
-                  icon: const Icon(LucideIcons.x, size: 18),
-                  onPressed: () => setState(() => _supplierId = null),
-                ),
-            ],
+          SupplierField(
+            supplierId: _supplierId,
+            onChanged: (id) => setState(() => _supplierId = id),
           ),
           CustomTextField(
             controller: _description,

@@ -1,3 +1,6 @@
+/// What is typed in for one line of a purchase.
+typedef PurchaseLine = ({int quantity, double costPrice, double sellPrice});
+
 class PurchaseProduct {
   final int? id;
   final int purchaseId;
@@ -26,6 +29,13 @@ class PurchaseProduct {
     this.productName,
     this.variantName,
   });
+
+  /// `T-shirt`, or `T-shirt · Red` for a variant.
+  String get label {
+    final variant = variantName?.trim() ?? '';
+    final product = productName ?? '#$productId';
+    return variant.isEmpty ? product : '$product · $variant';
+  }
 
   factory PurchaseProduct.fromMap(Map<String, Object?> map) {
     return PurchaseProduct(

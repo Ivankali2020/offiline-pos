@@ -11,6 +11,10 @@ class Purchase {
   final String? createdAt;
   final String? updatedAt;
 
+  // Read with the purchase, not stored in it.
+  final String? supplierName;
+  final int totalQuantity;
+
   Purchase({
     this.id,
     required this.invoiceNumber,
@@ -23,7 +27,12 @@ class Purchase {
     this.note,
     this.createdAt,
     this.updatedAt,
+    this.supplierName,
+    this.totalQuantity = 0,
   });
+
+  /// Whether its products were added to the stock.
+  bool get isCompleted => status.trim().toLowerCase() == 'completed';
 
   factory Purchase.fromMap(Map<String, Object?> map) {
     return Purchase(
@@ -38,6 +47,8 @@ class Purchase {
       note: map['note'] as String?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
+      supplierName: map['supplier_name'] as String?,
+      totalQuantity: (map['total_quantity'] as num?)?.toInt() ?? 0,
     );
   }
 

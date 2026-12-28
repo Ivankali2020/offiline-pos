@@ -3,9 +3,24 @@ import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_product.dart';
 
 class PurchaseRepository {
+  static const _select = '''
+    SELECT
+      pu.*,
+      s.name AS supplier_name,
+      (
+        SELECT SUM(pp.quantity)
+        FROM purchase_products pp
+        WHERE pp.purchase_id = pu.id
+      ) AS total_quantity
+    FROM purchases pu
+    LEFT JOIN suppliers s ON s.id = pu.supplier_id
+  ''';
+
   Future<List<Purchase>> findAll() async {
     final db = await DBProvider.instance.database;
-    final maps = await db.query('purchases', orderBy: 'created_at DESC');
+    final maps = await db.rawQuery(
+      '$_select ORDER BY pu.created_at DESC, pu.id DESC',
+    );
     return maps.map((map) => Purchase.fromMap(map)).toList();
   }
 
@@ -47,7 +62,7 @@ class PurchaseRepository {
 
   Future<Purchase?> findById(int id) async {
     final db = await DBProvider.instance.database;
-    final maps = await db.query('purchases', where: 'id = ?', whereArgs: [id]);
+    final maps = await db.rawQuery('$_select WHERE pu.id = ?', [id]);
     if (maps.isEmpty) return null;
     return Purchase.fromMap(maps.first);
   }
@@ -66,9 +81,7 @@ class PurchaseRepository {
       }
 
       final current = Purchase.fromMap(purchases.first);
-      if (current.status.trim().toLowerCase() == 'completed') {
-        return;
-      }
+      if (current.isCompleted) return;
 
       final items = await txn.query(
         'purchase_products',
