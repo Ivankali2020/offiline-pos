@@ -14,7 +14,7 @@ flutter test
 flutter test test/repositories/product_repository_test.dart                                          # one file
 flutter test test/repositories/product_repository_test.dart --plain-name 'insert and find product'   # one test
 flutter build apk --release --split-per-abi
-dart run flutter_launcher_icons        # after changing assets/images/logo.png
+dart run flutter_launcher_icons        # after changing assets/images/logo.jpeg
 ```
 
 Android builds need Java 21. Release builds are signed from `android/key.properties` and `android/keystore/release.jks`, both git-ignored; CI recreates them from secrets.
