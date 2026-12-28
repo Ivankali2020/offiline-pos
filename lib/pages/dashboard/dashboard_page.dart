@@ -133,7 +133,7 @@ class _StockAlert extends StatelessWidget {
     final products = Get.find<ProductController>();
 
     return Obx(() {
-      final count = products.outOfStockCount;
+      final count = products.countStock(StockFilter.out);
       if (count == 0) return const SizedBox.shrink();
 
       return Padding(

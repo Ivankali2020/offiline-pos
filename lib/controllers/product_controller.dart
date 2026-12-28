@@ -7,6 +7,18 @@ import 'package:abpos/models/product_attribute_selection.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/utils/formatters.dart';
 
+enum StockFilter {
+  all,
+  low,
+  out;
+
+  String get label => switch (this) {
+    all => 'all'.tr,
+    low => 'low_stock'.tr,
+    out => 'out_of_stock'.tr,
+  };
+}
+
 class ProductController extends GetxController {
   final ProductRepository _repository = ProductRepository();
   final VariantRepository _variantRepository = VariantRepository();
@@ -18,7 +30,7 @@ class ProductController extends GetxController {
   // Filter states
   final RxnInt selectedBrandId = RxnInt();
   final RxnInt selectedCategoryId = RxnInt();
-  final RxBool showEmptyStockOnly = false.obs;
+  final Rx<StockFilter> stockFilter = StockFilter.all.obs;
 
   @override
   void onInit() {
@@ -52,8 +64,16 @@ class ProductController extends GetxController {
     ).fold(0, (sum, variant) => sum + variant.stockQuantity);
   }
 
-  int get outOfStockCount =>
-      products.where((product) => availableStock(product) <= 0).length;
+  int countStock(StockFilter filter) =>
+      products.where((product) => _matchesStock(product, filter)).length;
+
+  bool _matchesStock(Product product, StockFilter filter) {
+    if (filter == StockFilter.all) return true;
+    final stock = availableStock(product);
+    return filter == StockFilter.out
+        ? stock <= 0
+        : stock > 0 && stock <= product.stockThreshold;
+  }
 
   /// Stock behind one cart line, or null when it is no longer in the catalog.
   int? stockForLine(int productId, int? variantId) {
@@ -110,7 +130,7 @@ class ProductController extends GetxController {
   void resetFilters() {
     selectedBrandId.value = null;
     selectedCategoryId.value = null;
-    showEmptyStockOnly.value = false;
+    stockFilter.value = StockFilter.all;
     searchQuery.value = '';
   }
 
@@ -162,8 +182,7 @@ class ProductController extends GetxController {
           product.categoryId == selectedCategoryId.value;
 
       // Stock filter
-      bool matchesStock =
-          !showEmptyStockOnly.value || availableStock(product) <= 0;
+      bool matchesStock = _matchesStock(product, stockFilter.value);
 
       return matchesSearch && matchesBrand && matchesCategory && matchesStock;
     }).toList();

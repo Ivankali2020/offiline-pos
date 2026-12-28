@@ -122,6 +122,23 @@ class AppDateChips extends StatelessWidget {
         ),
     ];
 
+    return AppChipRow(padding: padding, chips: chips);
+  }
+}
+
+/// Chips on one line. Scrolls when they do not fit.
+class AppChipRow extends StatelessWidget {
+  const AppChipRow({
+    super.key,
+    required this.chips,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final List<Widget> chips;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,

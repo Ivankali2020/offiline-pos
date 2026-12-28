@@ -1,6 +1,8 @@
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/date_range.dart';
+import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -19,6 +21,8 @@ class ProductCard extends StatelessWidget {
     required this.onTap,
     this.quantity = 0,
     this.menu = const [],
+    this.padding = const EdgeInsets.all(AppSpace.md),
+    this.showExpiry = false,
   });
 
   final Product product;
@@ -31,6 +35,8 @@ class ProductCard extends StatelessWidget {
   /// How many are in the cart. Shown when above 0.
   final int quantity;
   final List<AppMenuItem> menu;
+  final EdgeInsetsGeometry padding;
+  final bool showExpiry;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +49,7 @@ class ProductCard extends StatelessWidget {
       opacity: onTap == null ? 0.5 : 1,
       child: AppCard(
         onTap: onTap,
+        padding: padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -85,9 +92,28 @@ class ProductCard extends StatelessWidget {
               ),
             const SizedBox(height: AppSpace.sm),
             Text(price, style: AppText.strong),
+            if (showExpiry) ?_buildExpiry(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget? _buildExpiry() {
+    final expiry = DateTime.tryParse(product.expiredDate?.trim() ?? '');
+    if (expiry == null) return null;
+
+    final days = DateRange.dayCount(DateTime.now(), expiry) - 1;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: days < 0
+          ? AppBadge('expired'.tr, color: AppColors.danger)
+          : days <= 30
+          ? AppBadge('expiring_soon'.tr, color: AppColors.warning)
+          : Text(
+              'expires_on'.trParams({'date': formatDate(expiry)}),
+              style: AppText.detail,
+            ),
     );
   }
 
@@ -110,10 +136,12 @@ class ProductGrid extends StatelessWidget {
     super.key,
     required this.products,
     required this.itemBuilder,
+    this.spacing = AppSpace.sm,
   });
 
   final List<Product> products;
   final Widget Function(Product product) itemBuilder;
+  final double spacing;
 
   static const _cardWidth = 190.0;
 
@@ -138,8 +166,8 @@ class ProductGrid extends StatelessWidget {
           88,
         ),
         crossAxisCount: (constraints.maxWidth / _cardWidth).floor().clamp(2, 6),
-        crossAxisSpacing: AppSpace.sm,
-        mainAxisSpacing: AppSpace.sm,
+        crossAxisSpacing: spacing,
+        mainAxisSpacing: spacing,
         itemCount: products.length,
         itemBuilder: (context, index) => itemBuilder(products[index]),
       ),

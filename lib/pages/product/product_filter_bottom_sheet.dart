@@ -1,10 +1,13 @@
-import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/brand_controller.dart';
 import 'package:abpos/controllers/category_controller.dart';
+import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_bottom_sheet.dart';
+import 'package:abpos/widgets/form/custom_dropdown_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// Filters the Products tab by brand and category.
 class ProductFilterBottomSheet extends StatefulWidget {
   const ProductFilterBottomSheet({super.key, required this.controller});
 
@@ -16,7 +19,8 @@ class ProductFilterBottomSheet extends StatefulWidget {
       title: 'filter_products'.tr,
       trailing: TextButton(
         onPressed: () {
-          controller.resetFilters();
+          controller.selectedBrandId.value = null;
+          controller.selectedCategoryId.value = null;
           Get.back<void>();
         },
         child: Text('reset'.tr),
@@ -26,139 +30,60 @@ class ProductFilterBottomSheet extends StatefulWidget {
   }
 
   @override
-  State<ProductFilterBottomSheet> createState() => _ProductFilterBottomSheetState();
+  State<ProductFilterBottomSheet> createState() =>
+      _ProductFilterBottomSheetState();
 }
 
 class _ProductFilterBottomSheetState extends State<ProductFilterBottomSheet> {
-  late int? _selectedBrandId;
-  late int? _selectedCategoryId;
-  late bool _showEmptyStockOnly;
+  final _brands = Get.find<BrandController>().brands;
+  final _categories = Get.find<CategoryController>().categories;
 
-  @override
-  void initState() {
-    super.initState();
-    _selectedBrandId = widget.controller.selectedBrandId.value;
-    _selectedCategoryId = widget.controller.selectedCategoryId.value;
-    _showEmptyStockOnly = widget.controller.showEmptyStockOnly.value;
+  // A brand or category that was deleted meanwhile is not in the list.
+  late int? _brandId = _brands
+      .firstWhereOrNull(
+        (brand) => brand.id == widget.controller.selectedBrandId.value,
+      )
+      ?.id;
+  late int? _categoryId = _categories
+      .firstWhereOrNull(
+        (category) => category.id == widget.controller.selectedCategoryId.value,
+      )
+      ?.id;
+
+  void _apply() {
+    widget.controller.selectedBrandId.value = _brandId;
+    widget.controller.selectedCategoryId.value = _categoryId;
+    Get.back<void>();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final brandController = Get.find<BrandController>();
-    final categoryController = Get.find<CategoryController>();
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'brand_singular'.tr,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<int?>(
-          initialValue: _selectedBrandId,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
+        CustomDropdownField<int?>(
+          label: 'brand_singular'.tr,
+          value: _brandId,
           items: [
-            DropdownMenuItem(
-              value: null,
-              child: Text('all_brands'.tr),
-            ),
-            ...brandController.brands.map(
-              (b) => DropdownMenuItem(value: b.id, child: Text(b.name)),
-            ),
+            DropdownMenuItem(value: null, child: Text('all_brands'.tr)),
+            for (final brand in _brands)
+              DropdownMenuItem(value: brand.id, child: Text(brand.name)),
           ],
-          onChanged: (val) {
-            setState(() {
-              _selectedBrandId = val;
-            });
-          },
+          onChanged: (id) => _brandId = id,
         ),
-        const SizedBox(height: 24),
-        Text(
-          'category_singular'.tr,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<int?>(
-          initialValue: _selectedCategoryId,
-          decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
+        const SizedBox(height: AppSpace.lg),
+        CustomDropdownField<int?>(
+          label: 'category_singular'.tr,
+          value: _categoryId,
           items: [
-            DropdownMenuItem(
-              value: null,
-              child: Text('all_categories'.tr),
-            ),
-            ...categoryController.categories.map(
-              (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
-            ),
+            DropdownMenuItem(value: null, child: Text('all_categories'.tr)),
+            for (final category in _categories)
+              DropdownMenuItem(value: category.id, child: Text(category.name)),
           ],
-          onChanged: (val) {
-            setState(() {
-              _selectedCategoryId = val;
-            });
-          },
+          onChanged: (id) => _categoryId = id,
         ),
-        const SizedBox(height: 24),
-        SwitchListTile(
-          title: Text(
-            'out_of_stock_only'.tr,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          value: _showEmptyStockOnly,
-          onChanged: (val) {
-            setState(() {
-              _showEmptyStockOnly = val;
-            });
-          },
-          contentPadding: EdgeInsets.zero,
-          activeThumbColor: theme.colorScheme.primary,
-        ),
-        const SizedBox(height: 28),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => Get.back<void>(),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text('cancel'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () {
-                  widget.controller.selectedBrandId.value = _selectedBrandId;
-                  widget.controller.selectedCategoryId.value = _selectedCategoryId;
-                  widget.controller.showEmptyStockOnly.value = _showEmptyStockOnly;
-                  Get.back<void>();
-                },
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text('apply_filters'.tr, style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
+        const SizedBox(height: AppSpace.lg),
+        ElevatedButton(onPressed: _apply, child: Text('apply_filters'.tr)),
       ],
     );
   }

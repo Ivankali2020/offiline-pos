@@ -30,6 +30,8 @@ class CustomDropdownField<T> extends StatelessWidget {
       onChanged: onChanged,
       validator: validator,
       isDense: isDense,
+      // Cuts long names instead of overflowing.
+      isExpanded: true,
       hint: hint,
       decoration: InputDecoration(
         labelText: isRequired ? '$label *' : label,

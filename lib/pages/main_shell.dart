@@ -40,7 +40,7 @@ class _MainShellState extends State<MainShell> {
         onOpenOutOfStock: () {
           Get.find<ProductController>()
             ..resetFilters()
-            ..showEmptyStockOnly.value = true;
+            ..stockFilter.value = StockFilter.out;
           _selectFresh(_productsIndex);
         },
       ),
