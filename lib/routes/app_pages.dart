@@ -26,14 +26,21 @@ import 'package:abpos/pages/expense/expense_chart_page.dart';
 import 'package:abpos/pages/expense/expense_page.dart';
 import 'package:abpos/pages/settings/backup_page.dart';
 import 'package:abpos/pages/settings/import_page.dart';
+import 'package:abpos/pages/splash/splash_page.dart';
 import 'package:abpos/pages/manage/printer_page.dart';
 import 'package:abpos/pages/dashboard/overview_page.dart';
 
 abstract class AppPages {
-  static const initial = AppRoutes.home;
+  static const initial = AppRoutes.splash;
 
   static final routes = [
-    GetPage(name: AppRoutes.home, page: () => const MainShell()),
+    GetPage(name: AppRoutes.splash, page: () => const SplashPage()),
+    GetPage(
+      name: AppRoutes.home,
+      page: () => const MainShell(),
+      // Only the splash screen opens it.
+      transition: Transition.fadeIn,
+    ),
     GetPage(name: AppRoutes.productList, page: () => const ProductListPage()),
     GetPage(
       name: AppRoutes.productDetail,

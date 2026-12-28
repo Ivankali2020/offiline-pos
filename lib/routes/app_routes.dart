@@ -1,4 +1,5 @@
 abstract class AppRoutes {
+  static const splash = '/splash';
   static const home = '/';
   static const productList = '/products';
   static const productForm = '/products/add';

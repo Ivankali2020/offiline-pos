@@ -27,7 +27,9 @@ The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `
 
 ### Startup and state
 
-`main()` awaits `AppBindings.initServices()`, which opens the database and registers most controllers with `permanent: true`. Pages use `Get.find`. The exceptions are `OrderReturnController`, `OrderProductController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
+The app starts on `SplashPage` (route `/splash`), which awaits `AppBindings.initServices()` and then opens Home. That call opens the database and registers most controllers with `permanent: true`, so none exists before Home. Pages use `Get.find`. The exceptions are `OrderReturnController`, `OrderProductController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
+
+The launch screen of Android shows the logo in the place and size of `SplashPage` (160 dp), so that the animation starts from it: `launch_background.xml`, and `values-v31/styles.xml` for Android 12 and newer. `drawable-xxxhdpi/splash_logo.webp` is a copy of `assets/images/logo_mark.webp`, so change both together.
 
 Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand.
 
