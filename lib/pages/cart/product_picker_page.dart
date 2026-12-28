@@ -7,6 +7,7 @@ import 'package:abpos/widgets/app_scaffold.dart';
 import 'package:abpos/widgets/custom_app_bar.dart';
 import 'package:abpos/widgets/form/barcode_scanner_button.dart';
 import 'package:abpos/widgets/masonry_grid_view.dart';
+import 'package:abpos/widgets/variant_picker_sheet.dart';
 import 'package:abpos/models/product.dart';
 
 class ProductPickerPage extends StatefulWidget {
@@ -34,6 +35,23 @@ class _ProductPickerPageState extends State<ProductPickerPage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _addToCart(Product product) async {
+    if (!product.hasVariant) {
+      cartController.addProduct(product);
+      return;
+    }
+
+    final variant = await VariantPickerSheet.show(
+      context,
+      product: product,
+      variants: controller.variantsOf(product.id),
+      priceOf: (v) => v.sellPrice,
+      stockOf: (v) => v.stockQuantity - cartController.quantityOfVariant(v.id),
+    );
+    if (variant == null) return;
+    cartController.addProduct(product, variant: variant);
   }
 
   @override
@@ -138,10 +156,9 @@ class _ProductPickerPageState extends State<ProductPickerPage> {
                   final product = products[index];
                   return _PickerProductCard(
                     product: product,
+                    availableStock: controller.availableStock(product),
                     cartController: cartController,
-                    onTap: () {
-                      cartController.addProduct(product);
-                    },
+                    onTap: () => _addToCart(product),
                   );
                 },
               );
@@ -155,11 +172,13 @@ class _ProductPickerPageState extends State<ProductPickerPage> {
 
 class _PickerProductCard extends StatelessWidget {
   final Product product;
+  final int availableStock;
   final CartController cartController;
   final VoidCallback onTap;
 
   const _PickerProductCard({
     required this.product,
+    required this.availableStock,
     required this.cartController,
     required this.onTap,
   });
@@ -172,7 +191,7 @@ class _PickerProductCard extends StatelessWidget {
       final cartQty = cartController.items
           .where((item) => item.productId == product.id)
           .fold<int>(0, (sum, item) => sum + item.quantity);
-      final remaining = product.stockQuantity - cartQty;
+      final remaining = availableStock - cartQty;
       final outOfStock = remaining <= 0;
 
       return Material(

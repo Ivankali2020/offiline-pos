@@ -829,33 +829,13 @@ class _ProductFormPageState extends State<ProductFormPage> {
         );
       } else {
         // Edit Mode
-        await controller.updateProduct(product);
-
-        // Sync variants: Simple strategy: delete old and insert new
-        // A more advanced strategy would be ID matching, but this works for local DB
-        final existingVariants = await _variantRepository.findByProductId(
+        // Variants first: this throws before anything is saved when a removed
+        // variant still has sales or purchase history.
+        await _variantRepository.syncForProduct(
           product.id!,
+          _hasVariant ? _variants.toList() : const [],
         );
-        for (var v in existingVariants) {
-          await _variantRepository.delete(v.id!);
-        }
-
-        if (_hasVariant) {
-          for (final variant in _variants) {
-            await _variantRepository.insert(
-              Variant(
-                productId: product.id!,
-                name: variant.name,
-                attributes: variant.attributes,
-                sku: variant.sku,
-                stockQuantity: variant.stockQuantity,
-                sellPrice: variant.sellPrice,
-                buyPrice: variant.buyPrice,
-                expiredDate: variant.expiredDate,
-              ),
-            );
-          }
-        }
+        await controller.updateProduct(product);
         await controller.saveAttributeSelections(
           product.id!,
           _hasVariant ? [] : _buildAttributeSelections(product.id!),
@@ -867,6 +847,15 @@ class _ProductFormPageState extends State<ProductFormPage> {
         Get.back();
         Get.snackbar('success'.tr, 'saved_successfully'.tr);
       }
+    } on VariantInUseException catch (e) {
+      // Put the removed variants back so the form matches what is stored.
+      for (final variant in e.variants) {
+        if (!_variants.any((v) => v.id == variant.id)) _variants.add(variant);
+      }
+      Get.snackbar(
+        'error'.tr,
+        'variant_in_use_error'.trParams({'name': e.names}),
+      );
     } catch (e, stack) {
       debugPrint('Save Error: $e');
       debugPrint('Stack Trace: $stack');

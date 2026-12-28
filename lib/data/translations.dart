@@ -90,6 +90,8 @@ class AppTranslations extends Translations {
       'no_brands_found': 'No brands found',
       'no_categories_found': 'No categories found',
       'no_variants': 'No variants added',
+      'variant_in_use_error':
+          '@name has sales or purchase history and cannot be removed.',
       'cart_is_empty': 'Cart is empty',
       'order_saved': 'Order has been saved',
       'success': 'Success',
@@ -794,6 +796,8 @@ class AppTranslations extends Translations {
       'no_brands_found': 'တံဆိပ်များမတွေ့ပါ',
       'no_categories_found': 'အမျိုးအစားများမတွေ့ပါ',
       'no_variants': 'အမျိုးကွဲများမရှိသေးပါ',
+      'variant_in_use_error':
+          '@name တွင် အရောင်း သို့မဟုတ် အဝယ်မှတ်တမ်းရှိသောကြောင့် ဖယ်ရှား၍မရပါ။',
       'cart_is_empty': 'ဈေးဝယ်လှည်းထဲတွင် ဘာမှမရှိသေးပါ',
       'order_saved': 'အော်ဒါသိမ်းဆည်းပြီးပါပြီ',
       'success': 'အောင်မြင်သည်',

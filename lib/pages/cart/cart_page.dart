@@ -124,14 +124,14 @@ class _CartPageState extends State<CartPage> {
                   final index = entry.key;
                   final item = entry.value;
                   final productController = Get.find<ProductController>();
-                  final product = productController.products.firstWhereOrNull(
-                    (p) => p.id == item.productId,
-                  );
                   return _CartItemCard(
                     itemName: item.productName ?? 'product_singular'.tr,
                     variantName: item.variantName,
                     quantity: item.quantity,
-                    maxQuantity: product?.stockQuantity,
+                    maxQuantity: productController.stockForLine(
+                      item.productId,
+                      item.variantId,
+                    ),
                     unitPrice: item.price,
                     totalPrice: item.price * item.quantity,
                     currencyFormat: _currencyFormat,

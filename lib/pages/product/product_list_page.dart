@@ -156,6 +156,7 @@ class _ProductListPageState extends State<ProductListPage> {
                   final product = products[index];
                   return _ProductCard(
                     product: product,
+                    availableStock: controller.availableStock(product),
                     onTap: () => Get.toNamed(
                       AppRoutes.productDetail,
                       arguments: product,
@@ -342,12 +343,14 @@ class _FilterChip extends StatelessWidget {
 
 class _ProductCard extends StatelessWidget {
   final Product product;
+  final int availableStock;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _ProductCard({
     required this.product,
+    required this.availableStock,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
@@ -527,7 +530,7 @@ class _ProductCard extends StatelessWidget {
   }
 
   Widget _buildStockBadge(BuildContext context) {
-    final bool isLow = product.stockQuantity <= product.stockThreshold;
+    final bool isLow = availableStock <= product.stockThreshold;
     final Color color = isLow ? Colors.red : Colors.green;
 
     return Container(
@@ -537,7 +540,7 @@ class _ProductCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        '${'stock'.tr}: ${product.stockQuantity}',
+        '${'stock'.tr}: $availableStock',
         style: TextStyle(
           color: color,
           fontSize: 9,

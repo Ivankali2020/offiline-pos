@@ -81,17 +81,8 @@ class PurchaseRepository {
         final variantId = row['variant_id'] as int?;
         final quantity = row['quantity'] as int;
 
-        await txn.rawUpdate(
-          '''
-          UPDATE products
-          SET
-            stock_quantity = stock_quantity + ?,
-            updated_at = ?
-          WHERE id = ?
-          ''',
-          [quantity, DateTime.now().toIso8601String(), productId],
-        );
-
+        // Same rule as sales and returns: a variant line moves only the
+        // variant's stock.
         if (variantId != null) {
           await txn.rawUpdate(
             '''
@@ -102,6 +93,17 @@ class PurchaseRepository {
             WHERE id = ?
             ''',
             [quantity, DateTime.now().toIso8601String(), variantId],
+          );
+        } else {
+          await txn.rawUpdate(
+            '''
+            UPDATE products
+            SET
+              stock_quantity = stock_quantity + ?,
+              updated_at = ?
+            WHERE id = ?
+            ''',
+            [quantity, DateTime.now().toIso8601String(), productId],
           );
         }
       }

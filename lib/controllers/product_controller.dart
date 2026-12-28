@@ -1,12 +1,17 @@
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:get/get.dart';
 import 'package:abpos/data/repositories/product_repository.dart';
+import 'package:abpos/data/repositories/variant_repository.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
+import 'package:abpos/models/variant.dart';
 
 class ProductController extends GetxController {
   final ProductRepository _repository = ProductRepository();
+  final VariantRepository _variantRepository = VariantRepository();
   final RxList<Product> products = <Product>[].obs;
+  final RxMap<int, List<Variant>> _variantsByProduct =
+      <int, List<Variant>>{}.obs;
   final RxString searchQuery = ''.obs;
 
   // Filter states
@@ -21,7 +26,39 @@ class ProductController extends GetxController {
   }
 
   Future<void> loadProducts() async {
-    products.value = await _repository.findAll();
+    final items = await _repository.findAll();
+    final grouped = <int, List<Variant>>{};
+    for (final variant in await _variantRepository.findAll()) {
+      grouped.putIfAbsent(variant.productId, () => []).add(variant);
+    }
+
+    // Variants first: the product list is what the pages rebuild on.
+    _variantsByProduct.assignAll(grouped);
+    products.value = items;
+  }
+
+  List<Variant> variantsOf(int? productId) {
+    if (productId == null) return const [];
+    return _variantsByProduct[productId] ?? const [];
+  }
+
+  /// Stock that can be sold. Products with variants keep it on the variants;
+  /// their own `stockQuantity` is not used.
+  int availableStock(Product product) {
+    if (!product.hasVariant) return product.stockQuantity;
+    return variantsOf(
+      product.id,
+    ).fold(0, (sum, variant) => sum + variant.stockQuantity);
+  }
+
+  /// Stock behind one cart line, or null when it is no longer in the catalog.
+  int? stockForLine(int productId, int? variantId) {
+    if (variantId != null) {
+      return variantsOf(
+        productId,
+      ).firstWhereOrNull((v) => v.id == variantId)?.stockQuantity;
+    }
+    return products.firstWhereOrNull((p) => p.id == productId)?.stockQuantity;
   }
 
   Future<int> insertProduct(Product product) async {
@@ -81,7 +118,11 @@ class ProductController extends GetxController {
       bool matchesSearch =
           query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
-          (product.sku?.toLowerCase().contains(query) ?? false);
+          (product.sku?.toLowerCase().contains(query) ?? false) ||
+          (product.hasVariant &&
+              variantsOf(
+                product.id,
+              ).any((v) => v.sku?.toLowerCase().contains(query) ?? false));
 
       // Brand filter
       bool matchesBrand =
@@ -95,7 +136,7 @@ class ProductController extends GetxController {
 
       // Stock filter
       bool matchesStock =
-          !showEmptyStockOnly.value || product.stockQuantity <= 0;
+          !showEmptyStockOnly.value || availableStock(product) <= 0;
 
       return matchesSearch && matchesBrand && matchesCategory && matchesStock;
     }).toList();

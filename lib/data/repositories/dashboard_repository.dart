@@ -88,9 +88,16 @@ class DashboardRepository {
 
   Future<int> itemsInStock() async {
     final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      'SELECT IFNULL(SUM(stock_quantity), 0) AS stock FROM products',
-    );
+    final result = await db.rawQuery('''
+      SELECT
+        (SELECT IFNULL(SUM(stock_quantity), 0)
+         FROM products WHERE has_variant = 0)
+        +
+        (SELECT IFNULL(SUM(v.stock_quantity), 0)
+         FROM variants v
+         JOIN products p ON p.id = v.product_id
+         WHERE p.has_variant = 1) AS stock
+      ''');
     return Sqflite.firstIntValue(result) ?? 0;
   }
 

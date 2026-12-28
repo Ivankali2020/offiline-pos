@@ -86,11 +86,10 @@ class CartItemsTable extends StatelessWidget {
                 final index = entry.key;
                 final item = entry.value;
                 final isLast = index == controller.items.length - 1;
-                final productController = Get.find<ProductController>();
-                final product = productController.products.firstWhereOrNull(
-                  (p) => p.id == item.productId,
+                final maxQty = Get.find<ProductController>().stockForLine(
+                  item.productId,
+                  item.variantId,
                 );
-                final maxQty = product?.stockQuantity;
                 final atMax = maxQty != null && item.quantity >= maxQty;
 
                 return Container(

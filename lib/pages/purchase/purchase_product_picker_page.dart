@@ -1,10 +1,12 @@
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/variant.dart';
 import 'package:abpos/widgets/app_scaffold.dart';
 import 'package:abpos/widgets/custom_app_bar.dart';
 import 'package:abpos/widgets/form/barcode_scanner_button.dart';
 import 'package:abpos/widgets/masonry_grid_view.dart';
+import 'package:abpos/widgets/variant_picker_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -137,7 +139,8 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
                   final product = products[index];
                   return _PickerCard(
                     product: product,
-                    onTap: () => _showAddProductSheet(product),
+                    availableStock: controller.availableStock(product),
+                    onTap: () => _pickProduct(product),
                   );
                 },
               );
@@ -148,24 +151,48 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
     );
   }
 
+  Future<void> _pickProduct(Product product) async {
+    if (!product.hasVariant) {
+      _showAddProductSheet(product);
+      return;
+    }
 
-  void _showAddProductSheet(Product product) {
+    final variant = await VariantPickerSheet.show(
+      context,
+      product: product,
+      variants: controller.variantsOf(product.id),
+      priceOf: (v) => v.buyPrice,
+      stockOf: (v) => v.stockQuantity,
+      allowOutOfStock: true,
+    );
+    if (variant == null || !mounted) return;
+    _showAddProductSheet(product, variant: variant);
+  }
+
+  void _showAddProductSheet(Product product, {Variant? variant}) {
+    final buyPrice = variant?.buyPrice ?? product.buyPrice;
+    final defaultSellPrice = variant?.sellPrice ?? product.sellPrice;
+    final variantName = variant?.name?.trim() ?? '';
+    final itemName = variantName.isEmpty
+        ? product.name
+        : '${product.name} • $variantName';
+
     final quantityController = TextEditingController(text: '1');
     final costController = TextEditingController(
-      text: product.buyPrice.toStringAsFixed(
-        product.buyPrice.truncateToDouble() == product.buyPrice ? 0 : 2,
+      text: buyPrice.toStringAsFixed(
+        buyPrice.truncateToDouble() == buyPrice ? 0 : 2,
       ),
     );
     final sellController = TextEditingController(
-      text: product.sellPrice.toStringAsFixed(
-        product.sellPrice.truncateToDouble() == product.sellPrice ? 0 : 2,
+      text: defaultSellPrice.toStringAsFixed(
+        defaultSellPrice.truncateToDouble() == defaultSellPrice ? 0 : 2,
       ),
     );
 
     Get.bottomSheet(
       isScrollControlled: true,
       _AddProductSheet(
-        product: product,
+        itemName: itemName,
         quantityController: quantityController,
         costController: costController,
         sellController: sellController,
@@ -185,14 +212,15 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
 
           cartController.addProduct(
             product,
+            variant: variant,
             quantity: quantity,
             costPrice: costPrice,
-            sellPrice: sellPrice ?? product.sellPrice,
+            sellPrice: sellPrice ?? defaultSellPrice,
           );
           Get.back();
           Get.snackbar(
             'added'.tr,
-            'added_to_purchase'.trParams({'name': product.name}),
+            'added_to_purchase'.trParams({'name': itemName}),
             snackPosition: SnackPosition.BOTTOM,
             duration: const Duration(seconds: 1),
           );
@@ -204,14 +232,14 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
 
 class _AddProductSheet extends StatelessWidget {
   const _AddProductSheet({
-    required this.product,
+    required this.itemName,
     required this.quantityController,
     required this.costController,
     required this.sellController,
     required this.onSave,
   });
 
-  final Product product;
+  final String itemName;
   final TextEditingController quantityController;
   final TextEditingController costController;
   final TextEditingController sellController;
@@ -252,7 +280,7 @@ class _AddProductSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  product.name,
+                  itemName,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -373,9 +401,14 @@ class _MiniStat extends StatelessWidget {
 }
 
 class _PickerCard extends StatelessWidget {
-  const _PickerCard({required this.product, required this.onTap});
+  const _PickerCard({
+    required this.product,
+    required this.availableStock,
+    required this.onTap,
+  });
 
   final Product product;
+  final int availableStock;
   final VoidCallback onTap;
 
   @override
@@ -412,7 +445,7 @@ class _PickerCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '${'stock'.tr} ${product.stockQuantity}',
+                  '${'stock'.tr} $availableStock',
                   style: const TextStyle(
                     color: Color(0xFF0F766E),
                     fontSize: 10,
@@ -439,7 +472,9 @@ class _PickerCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${'buy'.tr} MMK ${product.buyPrice.toStringAsFixed(0)}',
+                product.hasVariant
+                    ? 'variants'.tr
+                    : '${'buy'.tr} MMK ${product.buyPrice.toStringAsFixed(0)}',
                 style: const TextStyle(
                   color: Color(0xFF0F766E),
                   fontWeight: FontWeight.bold,

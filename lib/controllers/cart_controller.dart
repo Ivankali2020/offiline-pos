@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/variant.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:intl/intl.dart';
@@ -67,20 +68,23 @@ class CartController extends GetxController {
     }
   }
 
-  void addProduct(Product product, {int quantity = 1, int? variantId}) {
+  void addProduct(Product product, {int quantity = 1, Variant? variant}) {
+    final sellPrice = variant?.sellPrice ?? product.sellPrice;
+    final buyPrice = variant?.buyPrice ?? product.buyPrice;
     final item = OrderProduct(
       orderId: 0,
       productId: product.id ?? 0,
-      variantId: variantId,
+      variantId: variant?.id,
       productName: product.name,
+      variantName: variant?.name,
       attributes: null,
-      price: product.sellPrice,
-      discountPrice: product.sellPrice,
+      price: sellPrice,
+      discountPrice: sellPrice,
       discount: 0,
       quantity: quantity,
-      profit: (product.sellPrice - product.buyPrice) * quantity,
-      originalBuyPrice: product.buyPrice,
-      originalPrice: product.sellPrice,
+      profit: (sellPrice - buyPrice) * quantity,
+      originalBuyPrice: buyPrice,
+      originalPrice: sellPrice,
       totalRefundedAmount: 0,
       createdAt: DateTime.now().toIso8601String(),
       updatedAt: DateTime.now().toIso8601String(),
@@ -95,11 +99,11 @@ class CartController extends GetxController {
       items.removeAt(index);
     } else {
       if (delta > 0 && Get.isRegistered<ProductController>()) {
-        final products = Get.find<ProductController>().products;
-        final product = products.firstWhereOrNull(
-          (p) => p.id == item.productId,
+        final stock = Get.find<ProductController>().stockForLine(
+          item.productId,
+          item.variantId,
         );
-        if (product != null && newQty > product.stockQuantity) return;
+        if (stock != null && newQty > stock) return;
       }
       final unitProfit = item.price - item.originalBuyPrice;
       items[index] = OrderProduct(
@@ -181,4 +185,8 @@ class CartController extends GetxController {
 
   int get totalQuantity =>
       items.fold<int>(0, (sum, item) => sum + item.quantity);
+
+  int quantityOfVariant(int? variantId) => items
+      .where((item) => item.variantId == variantId)
+      .fold<int>(0, (sum, item) => sum + item.quantity);
 }

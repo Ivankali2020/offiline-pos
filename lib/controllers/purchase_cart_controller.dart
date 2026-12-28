@@ -1,5 +1,6 @@
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:abpos/models/variant.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -24,16 +25,16 @@ class PurchaseCartController extends GetxController {
   void addProduct(
     Product product, {
     int quantity = 1,
-    int? variantId,
+    Variant? variant,
     double? costPrice,
     double? sellPrice,
   }) {
     final existingIndex = items.indexWhere(
       (item) =>
-          item.productId == (product.id ?? 0) && item.variantId == variantId,
+          item.productId == (product.id ?? 0) && item.variantId == variant?.id,
     );
-    final unitCost = costPrice ?? product.buyPrice;
-    final unitSellPrice = sellPrice ?? product.sellPrice;
+    final unitCost = costPrice ?? variant?.buyPrice ?? product.buyPrice;
+    final unitSellPrice = sellPrice ?? variant?.sellPrice ?? product.sellPrice;
     if (existingIndex >= 0) {
       final current = items[existingIndex];
       final nextQuantity = current.quantity + quantity;
@@ -58,7 +59,7 @@ class PurchaseCartController extends GetxController {
       PurchaseProduct(
         purchaseId: 0,
         productId: product.id ?? 0,
-        variantId: variantId,
+        variantId: variant?.id,
         quantity: quantity,
         costPrice: unitCost,
         sellPrice: unitSellPrice,
@@ -66,6 +67,7 @@ class PurchaseCartController extends GetxController {
         createdAt: DateTime.now().toIso8601String(),
         updatedAt: DateTime.now().toIso8601String(),
         productName: product.name,
+        variantName: variant?.name,
       ),
     );
   }
