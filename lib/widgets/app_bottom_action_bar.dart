@@ -1,5 +1,8 @@
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_status.dart';
 import 'package:flutter/material.dart';
 
+/// The one main button of a page, with an optional amount next to it.
 class AppBottomActionBar extends StatelessWidget {
   const AppBottomActionBar({
     super.key,
@@ -7,123 +10,59 @@ class AppBottomActionBar extends StatelessWidget {
     required this.onPressed,
     this.summaryLabel,
     this.summaryValue,
-    this.summaryValueColor,
     this.actionIcon,
+    this.onSummaryTap,
   });
 
   final String actionLabel;
   final VoidCallback? onPressed;
   final String? summaryLabel;
   final String? summaryValue;
-  final Color? summaryValueColor;
   final IconData? actionIcon;
+  final VoidCallback? onSummaryTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasSummary =
-        summaryLabel?.trim().isNotEmpty == true ||
-        summaryValue?.trim().isNotEmpty == true;
+    final summaryValue = this.summaryValue?.trim() ?? '';
+    final button = actionIcon == null
+        ? ElevatedButton(onPressed: onPressed, child: Text(actionLabel))
+        : ElevatedButton.icon(
+            onPressed: onPressed,
+            icon: Icon(actionIcon, size: 18),
+            label: Text(actionLabel),
+          );
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
-          border: Border(
-            top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.08)),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.md,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: hasSummary
-            ? Row(
-                children: [
-                  Expanded(
-                    child: _BottomActionSummary(
+          child: Row(
+            children: [
+              if (summaryValue.isNotEmpty) ...[
+                Expanded(
+                  child: InkWell(
+                    onTap: onSummaryTap,
+                    child: AppStat(
                       label: summaryLabel ?? '',
-                      value: summaryValue ?? '',
-                      valueColor:
-                          summaryValueColor ?? theme.colorScheme.primary,
+                      value: summaryValue,
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(child: _buildButton(context)),
-                ],
-              )
-            : _buildButton(context),
+                ),
+                const SizedBox(width: AppSpace.md),
+              ],
+              Expanded(child: button),
+            ],
+          ),
+        ),
       ),
-    );
-  }
-
-  Widget _buildButton(BuildContext context) {
-    final style = ElevatedButton.styleFrom(
-      minimumSize: const Size(double.infinity, 54),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 0,
-    );
-    final label = Text(
-      actionLabel,
-      style: const TextStyle(fontWeight: FontWeight.w800),
-    );
-
-    if (actionIcon != null) {
-      return ElevatedButton.icon(
-        onPressed: onPressed,
-        style: style,
-        icon: Icon(actionIcon, size: 18),
-        label: label,
-      );
-    }
-
-    return ElevatedButton(onPressed: onPressed, style: style, child: label);
-  }
-}
-
-class _BottomActionSummary extends StatelessWidget {
-  const _BottomActionSummary({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.72),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w900,
-            color: valueColor,
-          ),
-        ),
-      ],
     );
   }
 }

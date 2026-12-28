@@ -14,7 +14,6 @@ class OrderFilterBottomSheet extends StatefulWidget {
     return AppBottomSheet.show<void>(
       context,
       title: 'filter_orders'.tr,
-      subtitle: null,
       trailing: TextButton(
         onPressed: () {
           controller.clearFilters();

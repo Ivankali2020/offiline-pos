@@ -64,7 +64,6 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
           summaryLabel: 'total_purchase'.tr,
           summaryValue:
               'MMK ${_currencyFormat.format(cartController.totalAmount)}',
-          summaryValueColor: const Color(0xFF0F766E),
           actionLabel: 'save_purchase'.tr,
           onPressed: _savePurchase,
         ),

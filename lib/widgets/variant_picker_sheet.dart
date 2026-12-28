@@ -1,9 +1,12 @@
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/variant.dart';
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_bottom_sheet.dart';
+import 'package:abpos/widgets/app_list_tile.dart';
+import 'package:abpos/widgets/app_status.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Asks which variant of a product to add to a cart.
 class VariantPickerSheet extends StatelessWidget {
@@ -49,56 +52,28 @@ class VariantPickerSheet extends StatelessWidget {
       children: [
         for (final variant in variants)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _buildTile(context, variant),
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: _buildTile(variant),
           ),
       ],
     );
   }
 
-  Widget _buildTile(BuildContext context, Variant variant) {
-    final theme = Theme.of(context);
+  Widget _buildTile(Variant variant) {
     final stock = stockOf(variant);
     final isOut = stock <= 0;
-    final isEnabled = allowOutOfStock || !isOut;
     final name = variant.name?.trim() ?? '';
 
-    return Material(
-      color: theme.cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.10)),
+    return AppListTile(
+      title: name.isEmpty ? (variant.sku ?? '-') : name,
+      value: formatMoney(priceOf(variant)),
+      badge: AppBadge(
+        isOut ? 'out_of_stock'.tr : 'stock_qty'.tr.replaceAll('@qty', '$stock'),
+        color: isOut ? AppColors.danger : AppColors.success,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        enabled: isEnabled,
-        onTap: () => Get.back(result: variant),
-        title: Text(
-          name.isEmpty ? (variant.sku ?? '-') : name,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          isOut
-              ? 'out_of_stock'.tr
-              : 'stock_qty'.tr.replaceAll('@qty', '$stock'),
-          style: TextStyle(color: isOut ? Colors.red : Colors.green),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'MMK ${priceOf(variant).toStringAsFixed(0)}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(width: 10),
-            Icon(
-              LucideIcons.plusCircle,
-              size: 20,
-              color: isEnabled ? theme.colorScheme.primary : Colors.grey,
-            ),
-          ],
-        ),
-      ),
+      onTap: allowOutOfStock || !isOut
+          ? () => Get.back(result: variant)
+          : null,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:abpos/app_bindings.dart';
 import 'package:abpos/data/translations.dart';
 import 'package:abpos/routes/app_pages.dart';
+import 'package:abpos/theme/app_theme.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
@@ -28,10 +29,7 @@ class AppShell extends StatelessWidget {
         Locale('en', 'US'),
         Locale('my', 'MM'),
       ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: false,
-      ),
+      theme: AppTheme.light(),
     );
   }
 }

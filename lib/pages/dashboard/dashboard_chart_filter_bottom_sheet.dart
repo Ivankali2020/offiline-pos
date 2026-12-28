@@ -16,7 +16,6 @@ class DashboardChartFilterBottomSheet extends StatefulWidget {
     return AppBottomSheet.show<void>(
       context,
       title: 'filter_order_chart'.tr,
-      subtitle: null,
       trailing: TextButton(
         onPressed: () async {
           await controller.clearChartFilter();

@@ -112,7 +112,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
         () => AppBottomActionBar(
           summaryLabel: 'total'.tr,
           summaryValue: 'MMK ${_currencyFormat.format(controller.totalAmount)}',
-          summaryValueColor: theme.colorScheme.primary,
           actionLabel: 'complete_sale'.tr,
           actionIcon: LucideIcons.badgeCheck,
           onPressed: _completeSale,

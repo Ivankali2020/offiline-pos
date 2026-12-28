@@ -286,6 +286,8 @@ class AppTranslations extends Translations {
       'delete_expense_category': 'Delete Expense Category',
       'delete_expense_category_subtitle': 'This category must not be used by any saved expense.',
       'delete_confirm_name': 'Delete "@name"?',
+      'delete_in_use_error':
+          '"@name" is still used by other records, so it cannot be deleted.',
       'unable_to_delete': 'Unable to delete',
       'remove_expenses_first': 'Remove expenses in this category first.',
       'icon_label_is': 'Icon label: @label',
@@ -992,6 +994,8 @@ class AppTranslations extends Translations {
       'delete_expense_category': 'အသုံးစရိတ် အမျိုးအစားကို ဖျက်မည်',
       'delete_expense_category_subtitle': 'ဤအမျိုးအစားကို မည်သည့်အသုံးစရိတ်တွင်မှ အသုံးမပြုထားရပါ။',
       'delete_confirm_name': '"@name" ကို ဖျက်မည်လား?',
+      'delete_in_use_error':
+          '"@name" ကို အခြားမှတ်တမ်းများတွင် အသုံးပြုထားသောကြောင့် ဖျက်၍မရပါ။',
       'unable_to_delete': 'ဖျက်၍မရပါ',
       'remove_expenses_first': 'ဤအမျိုးအစားရှိ အသုံးစရိတ်များကို အရင်ဖယ်ရှားပါ။',
       'icon_label_is': 'အိုင်ကွန် အမည်: @label',

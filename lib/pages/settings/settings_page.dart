@@ -111,7 +111,6 @@ class _SettingsPageState extends State<SettingsPage> {
     AppBottomSheet.show<void>(
       context,
       title: 'language'.tr,
-      subtitle: 'language_subtitle'.tr,
       child: Column(
         children: localeOptions.map((locale) {
           final isSelected = locale.languageCode == currentLocale.languageCode;
