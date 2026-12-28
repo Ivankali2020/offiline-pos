@@ -58,7 +58,10 @@ class ProductCard extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _buildStock(),
+                    child: StockBadge(
+                      stock: stock,
+                      limit: product.stockThreshold,
+                    ),
                   ),
                 ),
                 if (quantity > 0)
@@ -116,16 +119,23 @@ class ProductCard extends StatelessWidget {
             ),
     );
   }
+}
 
-  Widget _buildStock() {
+/// How much is left: red when out of stock, orange at or below [limit].
+class StockBadge extends StatelessWidget {
+  const StockBadge({super.key, required this.stock, this.limit = 0});
+
+  final int stock;
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) {
     if (stock <= 0) {
       return AppBadge('out_of_stock'.tr, color: AppColors.danger);
     }
     return AppBadge(
       'stock_qty'.tr.replaceAll('@qty', '$stock'),
-      color: stock <= product.stockThreshold
-          ? AppColors.warning
-          : AppColors.success,
+      color: stock <= limit ? AppColors.warning : AppColors.success,
     );
   }
 }

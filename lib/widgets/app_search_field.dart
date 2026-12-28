@@ -30,6 +30,8 @@ class AppSearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         textAlignVertical: TextAlignVertical.center,
         onChanged: onChanged,
+        // Otherwise the keyboard returns when coming back from a result.
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
         decoration: InputDecoration(
           hintText: hint,
           fillColor: AppColors.background,

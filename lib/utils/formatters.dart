@@ -16,6 +16,24 @@ String currencySymbol() {
 /// `12,000 Ks`. Printed receipts format their own amounts.
 String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 
+/// A price for a text field: no separators, and decimals only when it has some.
+String formatForInput(double? value) {
+  if (value == null) return '0';
+  return value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
+}
+
+/// Text without HTML. Imported product descriptions look like `<p>Text</p>`.
+String plainText(String? value) => (value ?? '')
+    .replaceAll(RegExp(r'<br\s*/?>|</p>', caseSensitive: false), '\n')
+    .replaceAll(RegExp('</?[a-zA-Z][^>]*>'), '')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&')
+    .trim();
+
 /// `1 order` or `24 orders`. [noun] needs the keys `one_<noun>` and
 /// `n_<noun>` in the translations.
 String formatCount(String noun, int count) => count == 1
