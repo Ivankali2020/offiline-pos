@@ -1,4 +1,5 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/paid_shares.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
 import 'package:abpos/models/refund_terms.dart';
@@ -58,24 +59,12 @@ class OrderReturnRepository {
     int orderId,
   ) async {
     final rows = await db.rawQuery(
-      '''
-      SELECT
-        sub_total, delivery_fees, tax_price, total_price,
-        (SELECT IFNULL(SUM(total_refund_amount), 0)
-         FROM order_returns WHERE order_id = orders.id) AS refunded
-      FROM orders
-      WHERE id = ?
-      ''',
+      'SELECT paid_share, remaining FROM $paidShares WHERE order_id = ?',
       [orderId],
     );
-    double amount(String column) => (rows.single[column] as num).toDouble();
-
-    return RefundTerms.of(
-      subTotal: amount('sub_total'),
-      deliveryFees: amount('delivery_fees'),
-      taxPrice: amount('tax_price'),
-      totalPrice: amount('total_price'),
-      refunded: amount('refunded'),
+    return RefundTerms(
+      paidShare: (rows.single['paid_share'] as num).toDouble(),
+      remaining: (rows.single['remaining'] as num).toDouble(),
     );
   }
 

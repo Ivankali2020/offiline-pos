@@ -1,4 +1,5 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/paid_shares.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 
@@ -14,6 +15,8 @@ class OrderSummary {
   /// `Tea ×2, Shirt (Red) ×1`, net of returns: `×0` is fully returned.
   final String items;
   final int quantity;
+
+  /// After the discount of the order.
   final double profit;
   final double refunded;
 }
@@ -40,9 +43,11 @@ class OrderRepository {
         SUM(total_refunded_amount) AS refunded
       FROM (
         SELECT
-          op.order_id, op.quantity, op.profit, op.total_refunded_amount,
+          op.order_id, op.quantity, op.total_refunded_amount,
+          $netProfit AS profit,
           TRIM(p.name) || IFNULL(' (' || TRIM(v.name) || ')', '') || ' ×' || op.quantity AS label
         FROM order_products op
+        JOIN $paidShares s ON s.order_id = op.order_id
         LEFT JOIN products p ON p.id = op.product_id
         LEFT JOIN variants v ON v.id = op.variant_id
         ORDER BY op.id

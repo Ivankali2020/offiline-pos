@@ -7,23 +7,6 @@ import 'dart:math';
 class RefundTerms {
   const RefundTerms({required this.paidShare, required this.remaining});
 
-  /// [totalPrice] is what the order has left after [refunded] was taken off.
-  factory RefundTerms.of({
-    required double subTotal,
-    required double deliveryFees,
-    required double taxPrice,
-    required double totalPrice,
-    required double refunded,
-  }) {
-    final remaining = totalPrice - deliveryFees - taxPrice;
-    return RefundTerms(
-      paidShare: subTotal <= 0
-          ? 1
-          : ((remaining + refunded) / subTotal).clamp(0.0, 1.0),
-      remaining: max(0, remaining),
-    );
-  }
-
   /// The part of the prices that was paid, from 0 to 1.
   final double paidShare;
 

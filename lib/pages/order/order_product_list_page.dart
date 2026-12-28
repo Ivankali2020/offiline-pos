@@ -24,7 +24,7 @@ class OrderProductListPage extends StatelessWidget {
       title: 'order_products'.tr,
       summary: Obx(() {
         final items = controller.filteredOrderProducts;
-        final profit = items.fold(0.0, (sum, item) => sum + item.profit);
+        final profit = items.fold(0.0, (sum, item) => sum + item.netProfit);
         return AppSummary([
           ..._describe(items),
           'profit_amount'.trParams({'amount': formatMoney(profit)}),
@@ -109,6 +109,11 @@ class _SoldItemCard extends StatelessWidget {
           LucideIcons.package,
           '${'buy'.tr} ${formatMoney(item.originalBuyPrice)}',
         ),
+        if (item.orderDiscount >= 1)
+          AppFact(
+            LucideIcons.badgePercent,
+            '${'discount'.tr} ${formatMoney(item.orderDiscount)}',
+          ),
         if (refunded > 0)
           AppFact(
             LucideIcons.undo2,
@@ -117,9 +122,9 @@ class _SoldItemCard extends StatelessWidget {
       ],
       amount: formatMoney(item.total),
       amountDetail: 'profit_amount'.trParams({
-        'amount': formatMoney(item.profit),
+        'amount': formatMoney(item.netProfit),
       }),
-      amountDetailColor: item.profit < 0 ? AppColors.danger : null,
+      amountDetailColor: item.netProfit < 0 ? AppColors.danger : null,
       onTap: () => OrderDetailPage.open(item.orderId),
     );
   }

@@ -32,7 +32,16 @@ class OrderProduct {
     return variant.isEmpty ? name : '$name ($variant)';
   }
 
-  double get total => price * quantity;
+  /// The part of its price that was paid: below 1 when the order had a
+  /// discount. Only the list of sold items has it.
+  final double paidShare;
+
+  /// Its share of the discount of the order.
+  double get orderDiscount => price * quantity * (1 - paidShare);
+  double get total => price * quantity - orderDiscount;
+
+  /// The stored [profit] ignores the discount of the order.
+  double get netProfit => profit - orderDiscount;
 
   OrderProduct({
     this.id,
@@ -54,6 +63,7 @@ class OrderProduct {
     this.variantName,
     this.invoiceNumber,
     this.orderedAt,
+    this.paidShare = 1,
   });
 
   factory OrderProduct.fromMap(Map<String, Object?> map) {
@@ -77,6 +87,7 @@ class OrderProduct {
       variantName: map['variant_name'] as String?,
       invoiceNumber: map['invoice_number'] as String?,
       orderedAt: map['ordered_at'] as String?,
+      paidShare: (map['paid_share'] as num?)?.toDouble() ?? 1,
     );
   }
 

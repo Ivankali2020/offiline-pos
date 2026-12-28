@@ -1,4 +1,5 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/paid_shares.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DashboardTotals {
@@ -56,9 +57,11 @@ class DashboardRepository {
 
   Future<double> totalProfit() async {
     final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      'SELECT IFNULL(SUM(profit), 0) AS total FROM order_products',
-    );
+    final result = await db.rawQuery('''
+      SELECT IFNULL(SUM($netProfit), 0) AS total
+      FROM order_products op
+      JOIN $paidShares s ON s.order_id = op.order_id
+      ''');
     if (result.isEmpty || result.first['total'] == null) {
       return 0.0;
     }
@@ -225,9 +228,10 @@ class DashboardRepository {
       ),
     );
     await add(
-      'order_products op JOIN orders o ON o.id = op.order_id',
+      'order_products op JOIN orders o ON o.id = op.order_id '
+          'JOIN $paidShares s ON s.order_id = o.id',
       'o.created_at',
-      'SUM(op.profit) AS profit',
+      'SUM($netProfit) AS profit',
       (row) => DashboardTotals(profit: number(row['profit'])),
     );
     await add(

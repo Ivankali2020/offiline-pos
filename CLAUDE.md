@@ -47,7 +47,7 @@ Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.
 
 These are spread over several repositories and must stay consistent:
 
-- `order_products.profit` is the **line total**, `(price - original_buy_price) * quantity`. Sum it directly; do not multiply by quantity again.
+- `order_products.profit` is the **line total**, `(price - original_buy_price) * quantity`. Do not multiply by quantity again. It ignores the discount of the order, so to show or sum profit use `netProfit` with `paidShares` from `data/repositories/paid_shares.dart`.
 - `OrderRepository.saveOrderWithProducts` writes the order and reduces stock in one transaction, clamped at 0. It changes the variant row if `variant_id` is set, otherwise the product row.
 - `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. It also copies the line's `cost_price` and `sell_price` to `buy_price` and `sell_price`, except when they are 0. Like sales and returns, it changes the variant row if `variant_id` is set, otherwise the product row.
 - `purchases.paid_amount` is what was paid at once plus the later payments in `purchase_payments`, and `due_amount` is the rest. Change them only through `PurchaseRepository.addPayment` and `deletePayment`.
