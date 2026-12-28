@@ -6,15 +6,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class AppLink {
   const AppLink({
     required this.label,
+    this.detail,
     required this.icon,
-    required this.onTap,
+    this.onTap,
     this.trailing,
     this.isDestructive = false,
   });
 
   final String label;
+
+  /// A small line below the [label].
+  final String? detail;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// Replaces the arrow at the end of the row.
   final Widget? trailing;
@@ -71,17 +75,30 @@ class AppLinkGroup extends StatelessWidget {
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Text(
-                link.label,
-                style: AppText.body.copyWith(color: color),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(link.label, style: AppText.body.copyWith(color: color)),
+                  if (link.detail != null)
+                    Text(
+                      link.detail!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.detail,
+                    ),
+                ],
               ),
             ),
-            link.trailing ??
-                const Icon(
-                  LucideIcons.chevronRight,
-                  size: 18,
-                  color: AppColors.muted,
-                ),
+            if (link.trailing != null || link.onTap != null) ...[
+              const SizedBox(width: AppSpace.md),
+              link.trailing ??
+                  const Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+            ],
           ],
         ),
       ),

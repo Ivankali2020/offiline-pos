@@ -1,6 +1,6 @@
 import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/data/repositories/backup_repository.dart';
-import 'package:abpos/models/export_log.dart';
+import 'package:abpos/models/backup_file.dart';
 import 'package:abpos/models/import_log.dart';
 import 'package:abpos/services/app_refresh_service.dart';
 import 'package:get/get.dart';
@@ -8,8 +8,9 @@ import 'package:get/get.dart';
 class BackupController extends GetxController {
   final BackupRepository _repository = BackupRepository();
 
-  final RxList<ExportLog> exports = <ExportLog>[].obs;
-  final RxList<ImportLog> imports = <ImportLog>[].obs;
+  /// The backup files on this phone, newest first.
+  final RxList<BackupFile> backups = <BackupFile>[].obs;
+  final RxList<ImportLog> restores = <ImportLog>[].obs;
   final RxBool isBusy = false.obs;
 
   @override
@@ -19,8 +20,8 @@ class BackupController extends GetxController {
   }
 
   Future<void> loadHistory() async {
-    exports.assignAll(await _repository.findExports());
-    imports.assignAll(await _repository.findImports());
+    backups.assignAll(await _repository.findBackups());
+    restores.assignAll(await _repository.findRestores());
   }
 
   Future<String> exportBackup() async {

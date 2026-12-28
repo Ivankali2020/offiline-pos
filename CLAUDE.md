@@ -31,7 +31,9 @@ The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `
 
 Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand.
 
-Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. The navigation drawer is in `widgets/app_scaffold.dart`.
+Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. `MainShell` (route `/`) holds the five tabs: Home, Sell, Products, Orders and More. Every page without a tab is linked from `MorePage`.
+
+The language is stored with `shared_preferences` (`LanguageService`), not in the database.
 
 ### Database
 
@@ -66,12 +68,13 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 
 ### In-app updates
 
-`UpdateService` reads this repo's GitHub releases and compares versions with the installed one. It downloads the first `.apk` asset it finds, without checking the device ABI, although CI publishes one APK per ABI.
+`UpdatePage` shows the state of `UpdateController`, and `MainShell` offers an update that was downloaded before the last restart. `UpdateService` reads this repo's GitHub releases and compares versions with the installed one. It downloads the first `.apk` asset it finds, without checking the device ABI, although CI publishes one APK per ABI.
 
 ## UI conventions
 
 - All user-facing text goes through `'key'.tr`. Add each key to both `en_US` and `my_MM` in `lib/data/translations.dart`; the two maps currently have identical keys. The default locale is Burmese (`my_MM`).
-- Reuse `AppScaffold`, `AppBottomSheet.show` (filters), `CustomFormSheet` (create/edit forms) and the fields in `widgets/form/`.
+- Every page uses the same parts: `AppPage` for the frame (title, search, actions, + button, one main button in `bottomBar`), `AppCard`, `AppSection`, `AppListTile`, `AppRecordCard` and `AppLinkGroup` for content, `AppBottomSheet.show` for sheets, `confirmAction` and `confirmDelete` for questions, and the fields in `widgets/form/`.
+- Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.
 
 ## Tests
 

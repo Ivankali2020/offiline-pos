@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:abpos/widgets/app_bottom_sheet.dart';
-import 'package:abpos/widgets/form/form_action_buttons.dart';
+import 'package:abpos/widgets/confirm_action.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:sqflite/sqflite.dart';
@@ -16,23 +15,12 @@ Future<void> confirmDelete(
   required String name,
   required FutureOr<void> Function() onConfirm,
 }) async {
-  final confirmed = await AppBottomSheet.show<bool>(
+  final confirmed = await confirmAction(
     context,
     title: title,
-    child: Builder(
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('delete_confirm_name'.tr.replaceAll('@name', name)),
-          const SizedBox(height: 16),
-          FormActionButtons(
-            confirmLabel: 'delete'.tr,
-            isDestructive: true,
-            onConfirm: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
-    ),
+    message: 'delete_confirm_name'.tr.replaceAll('@name', name),
+    confirmLabel: 'delete'.tr,
+    isDestructive: true,
   );
   if (confirmed != true) return;
 

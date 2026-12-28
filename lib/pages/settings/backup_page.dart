@@ -1,15 +1,21 @@
 import 'package:abpos/controllers/backup_controller.dart';
-import 'package:abpos/models/export_log.dart';
-import 'package:abpos/models/import_log.dart';
-import 'package:abpos/widgets/app_scaffold.dart';
-import 'package:abpos/widgets/custom_app_bar.dart';
+import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/models/backup_file.dart';
+import 'package:abpos/services/share_file.dart';
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_bottom_action_bar.dart';
+import 'package:abpos/widgets/app_busy.dart';
+import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_link_group.dart';
+import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/confirm_action.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:share_plus/share_plus.dart';
 
+/// Saves all data to a file, brings it back, or deletes it.
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key});
 
@@ -18,563 +24,183 @@ class BackupPage extends StatefulWidget {
 }
 
 class _BackupPageState extends State<BackupPage> {
-  final BackupController controller = Get.put(BackupController());
-  final DateFormat _dateFormat = DateFormat('dd MMM yyyy • hh:mm a');
+  final _controller = Get.put(BackupController());
+
+  Future<void> _backUp() async {
+    try {
+      final path = await _controller.exportBackup();
+      if (mounted) await _share(path);
+      Get.snackbar('backup_exported'.tr, 'backup_file_created_success'.tr);
+    } catch (error, stack) {
+      debugPrint('The backup failed: $error\n$stack');
+      Get.snackbar('export_failed'.tr, 'please_try_again'.tr);
+    }
+  }
+
+  Future<void> _share(String path) =>
+      shareFile(context, path, title: 'AB POS backup');
+
+  Future<void> _restore() async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'restore_backup'.tr,
+      message: 'import_backup_warning'.tr,
+      confirmLabel: 'choose_file'.tr,
+      isDestructive: true,
+    );
+    if (confirmed != true) return;
+
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['db'],
+      );
+      final path = file?.path?.trim() ?? '';
+      if (path.isEmpty) return;
+
+      await _controller.importBackup(path);
+      Get.snackbar('backup_imported'.tr, 'local_data_restored_success'.tr);
+    } on InvalidBackupException catch (error) {
+      debugPrint('$error');
+      Get.snackbar('import_failed'.tr, 'not_a_backup'.tr);
+    } catch (error, stack) {
+      debugPrint('Restoring the backup failed: $error\n$stack');
+      Get.snackbar('import_failed'.tr, 'please_try_again'.tr);
+    }
+  }
+
+  Future<void> _reset() async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'reset_all_data'.tr,
+      message: 'reset_all_data_warning'.tr,
+      confirmLabel: 'delete'.tr,
+      isDestructive: true,
+    );
+    if (confirmed != true) return;
+
+    try {
+      await _controller.resetAllData();
+      Get.snackbar('reset_complete'.tr, 'app_data_reset_success'.tr);
+    } catch (error, stack) {
+      debugPrint('Deleting all data failed: $error\n$stack');
+      Get.snackbar('reset_failed'.tr, 'please_try_again'.tr);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'backup_restore'.tr,
-      backgroundColor: const Color(0xFFF6F7FB),
-      appBar: CustomAppBar(
+    return Obx(() {
+      final isBusy = _controller.isBusy.value;
+      final backups = _controller.backups;
+      final restores = _controller.restores;
+
+      return AppPage(
         title: 'backup_restore'.tr,
-        subtitle: 'backup_restore_subtitle'.tr,
-      ),
-      body: Obx(
-        () => Stack(
-          children: [
-            RefreshIndicator(
-              onRefresh: controller.loadHistory,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                children: [
-                  const _HeroCard(),
-                  const SizedBox(height: 16),
-                  _ActionCard(
-                    icon: LucideIcons.download,
-                    color: const Color(0xFF2563EB),
-                    title: 'export_backup'.tr,
-                    subtitle: 'export_backup_subtitle'.tr,
-                    actionLabel: 'export_caps'.tr,
-                    onPressed: controller.isBusy.value ? null : _exportBackup,
-                  ),
-                  const SizedBox(height: 12),
-                  _ActionCard(
+        bottomBar: AppBottomActionBar(
+          actionIcon: LucideIcons.download,
+          actionLabel: 'backup_now'.tr,
+          onPressed: isBusy ? null : _backUp,
+        ),
+        body: AppBusy(
+          isBusy: isBusy,
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            children: [
+              _LastBackup(backups.firstOrNull),
+              const SizedBox(height: AppSpace.lg),
+              AppLinkGroup(
+                title: 'data'.tr,
+                links: [
+                  AppLink(
+                    label: 'restore_backup'.tr,
                     icon: LucideIcons.upload,
-                    color: const Color(0xFF0F766E),
-                    title: 'import_backup'.tr,
-                    subtitle: 'import_backup_subtitle'.tr,
-                    actionLabel: 'import_caps'.tr,
-                    onPressed: controller.isBusy.value ? null : _importBackup,
+                    onTap: _restore,
                   ),
-                  const SizedBox(height: 12),
-                  _ActionCard(
+                  AppLink(
+                    label: 'reset_all_data'.tr,
                     icon: LucideIcons.trash2,
-                    color: const Color(0xFFDC2626),
-                    title: 'reset_all_data'.tr,
-                    subtitle: 'reset_all_data_subtitle'.tr,
-                    actionLabel: 'reset_caps'.tr,
-                    isDanger: true,
-                    onPressed: controller.isBusy.value ? null : _resetAllData,
+                    isDestructive: true,
+                    onTap: _reset,
                   ),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: 'export_history'.tr,
-                    subtitle: 'export_history_subtitle'.tr,
-                  ),
-                  const SizedBox(height: 10),
-                  if (controller.exports.isEmpty)
-                    _EmptyHistoryCard(
-                      message: 'no_backup_exports_yet'.tr,
-                    )
-                  else
-                    ...controller.exports.asMap().entries.map((entry) {
-                      final item = entry.value;
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          bottom: entry.key == controller.exports.length - 1 ? 0 : 10,
-                        ),
-                        child: _ExportHistoryTile(
-                          item: item,
-                          dateFormat: _dateFormat,
-                        ),
-                      );
-                    }),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: 'import_history'.tr,
-                    subtitle: 'import_history_subtitle'.tr,
-                  ),
-                  const SizedBox(height: 10),
-                  if (controller.imports.isEmpty)
-                    _EmptyHistoryCard(
-                      message: 'no_import_history_yet'.tr,
-                    )
-                  else
-                    ...controller.imports.asMap().entries.map((entry) {
-                      final item = entry.value;
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          bottom: entry.key == controller.imports.length - 1 ? 0 : 10,
-                        ),
-                        child: _ImportHistoryTile(
-                          item: item,
-                          dateFormat: _dateFormat,
-                        ),
-                      );
-                    }),
                 ],
               ),
-            ),
-            if (controller.isBusy.value)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  child: const Center(child: CircularProgressIndicator()),
+              if (backups.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.lg),
+                AppLinkGroup(
+                  title: 'backups_on_phone'.tr,
+                  links: [
+                    for (final backup in backups)
+                      AppLink(
+                        label: formatDateTime('${backup.createdAt}'),
+                        detail: backup.name,
+                        icon: LucideIcons.database,
+                        trailing: const Icon(
+                          LucideIcons.share2,
+                          size: 18,
+                          color: AppColors.muted,
+                        ),
+                        onTap: () => _share(backup.path),
+                      ),
+                  ],
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _exportBackup() async {
-    final box = context.findRenderObject() as RenderBox?;
-    final sharePositionOrigin = box != null
-        ? (box.localToGlobal(Offset.zero) & box.size)
-        : null;
-
-    try {
-      final path = await controller.exportBackup();
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(path)],
-          text: 'AB POS backup',
-          subject: 'AB POS backup',
-          sharePositionOrigin: sharePositionOrigin,
+              ],
+              if (restores.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.lg),
+                AppLinkGroup(
+                  title: 'restore_history'.tr,
+                  links: [
+                    for (final restore in restores)
+                      AppLink(
+                        label: formatDateTime(restore.completedAt),
+                        detail: restore.fileName,
+                        icon: LucideIcons.history,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       );
-      Get.snackbar(
-        'backup_exported'.tr,
-        'backup_file_created_success'.tr,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (error) {
-      Get.snackbar(
-        'export_failed'.tr,
-        error.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
-  Future<void> _importBackup() async {
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('import_backup_confirm'.tr),
-        content: Text(
-          'import_backup_warning'.tr,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: Text('cancel'.tr),
-          ),
-          ElevatedButton(
-            onPressed: () => Get.back(result: true),
-            child: Text('import_caps'.tr),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['db'],
-    );
-    final selectedPath = file?.path;
-    if (selectedPath == null || selectedPath.trim().isEmpty) return;
-
-    try {
-      await controller.importBackup(selectedPath);
-      Get.snackbar(
-        'backup_imported'.tr,
-        'local_data_restored_success'.tr,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (error) {
-      Get.snackbar(
-        'import_failed'.tr,
-        error.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
-  Future<void> _resetAllData() async {
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('reset_all_data_confirm'.tr),
-        content: Text(
-          'reset_all_data_warning'.tr,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Get.back(result: false),
-            child: Text('cancel'.tr),
-          ),
-          ElevatedButton(
-            onPressed: () => Get.back(result: true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: Text('reset_caps'.tr),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    try {
-      await controller.resetAllData();
-      Get.snackbar(
-        'reset_complete'.tr,
-        'app_data_reset_success'.tr,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    } catch (error) {
-      Get.snackbar(
-        'reset_failed'.tr,
-        error.toString(),
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
+    });
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard();
+/// Tells how old the newest backup on this phone is.
+class _LastBackup extends StatelessWidget {
+  const _LastBackup(this.backup);
+
+  final BackupFile? backup;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF111827), Color(0xFF1F2937)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.storage_rounded, color: Colors.white),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'protect_store_data'.tr,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'protect_store_data_subtitle'.tr,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Colors.white.withValues(alpha: 0.82),
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    final createdAt = backup?.createdAt;
+    final hasBackup = createdAt != null;
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.actionLabel,
-    required this.onPressed,
-    this.isDanger = false,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final String actionLabel;
-  final VoidCallback? onPressed;
-  final bool isDanger;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpace.md,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: color),
+          Icon(
+            hasBackup ? LucideIcons.shieldCheck : LucideIcons.shieldAlert,
+            size: 28,
+            color: hasBackup ? AppColors.success : AppColors.warning,
           ),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
               children: [
+                Text('last_backup'.tr, style: AppText.detail),
                 Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade600,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.tonal(
-                  onPressed: onPressed,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: isDanger
-                        ? color.withValues(alpha: 0.14)
-                        : color.withValues(alpha: 0.10),
-                    foregroundColor: color,
-                  ),
-                  child: Text(actionLabel),
+                  hasBackup ? formatDateTime('$createdAt') : 'no_backup_yet'.tr,
+                  style: AppText.title,
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Colors.grey.shade600,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmptyHistoryCard extends StatelessWidget {
-  const _EmptyHistoryCard({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-      ),
-      child: Text(
-        message,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: Colors.grey.shade600,
-        ),
-      ),
-    );
-  }
-}
-
-class _ExportHistoryTile extends StatelessWidget {
-  const _ExportHistoryTile({
-    required this.item,
-    required this.dateFormat,
-  });
-
-  final ExportLog item;
-  final DateFormat dateFormat;
-
-  @override
-  Widget build(BuildContext context) {
-    return _HistoryTile(
-      icon: LucideIcons.download,
-      color: const Color(0xFF2563EB),
-      title: item.fileName ?? 'backup_export'.tr,
-      subtitle:
-          '${item.exporter} • ${_formatDate(item.completedAt ?? item.createdAt)}',
-      details: item.fileDisk,
-    );
-  }
-
-  String _formatDate(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return '-';
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) return raw;
-    return dateFormat.format(parsed);
-  }
-}
-
-class _ImportHistoryTile extends StatelessWidget {
-  const _ImportHistoryTile({
-    required this.item,
-    required this.dateFormat,
-  });
-
-  final ImportLog item;
-  final DateFormat dateFormat;
-
-  @override
-  Widget build(BuildContext context) {
-    return _HistoryTile(
-      icon: LucideIcons.upload,
-      color: const Color(0xFF0F766E),
-      title: item.fileName,
-      subtitle:
-          '${item.importType} • ${_formatDate(item.completedAt ?? item.createdAt)}',
-      details: item.filePath,
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: item.status == 'completed'
-              ? const Color(0xFF0F766E).withValues(alpha: 0.10)
-              : const Color(0xFFDC2626).withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          item.status,
-          style: TextStyle(
-            color: item.status == 'completed'
-                ? const Color(0xFF0F766E)
-                : const Color(0xFFDC2626),
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return '-';
-    final parsed = DateTime.tryParse(raw);
-    if (parsed == null) return raw;
-    return dateFormat.format(parsed);
-  }
-}
-
-class _HistoryTile extends StatelessWidget {
-  const _HistoryTile({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.subtitle,
-    required this.details,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-  final String details;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  details,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey.shade700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
       ),
     );

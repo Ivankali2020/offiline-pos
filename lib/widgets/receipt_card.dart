@@ -132,12 +132,12 @@ class ReceiptCard extends StatelessWidget {
             style: small,
           ),
           const SizedBox(height: 12),
-          const _PerforatedDivider(),
+          const PerforatedDivider(),
           const SizedBox(height: 12),
           for (final MapEntry(key: label, :value) in facts.entries)
             _FactRow(label: label, value: value, style: base),
           const SizedBox(height: 12),
-          const _PerforatedDivider(),
+          const PerforatedDivider(),
           const SizedBox(height: 10),
           Text('items'.tr, style: heading),
           const SizedBox(height: 8),
@@ -150,7 +150,7 @@ class ReceiptCard extends StatelessWidget {
           else
             for (final item in items) _ItemRow(item),
           const SizedBox(height: 12),
-          const _PerforatedDivider(),
+          const PerforatedDivider(),
           const SizedBox(height: 12),
           for (final total in partialTotals) _TotalRow(total, style: base),
           if (partialTotals.isNotEmpty) const SizedBox(height: 8),
@@ -163,14 +163,14 @@ class ReceiptCard extends StatelessWidget {
           for (final payment in payments) _TotalRow(payment, style: base),
           if (note.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const _PerforatedDivider(),
+            const PerforatedDivider(),
             const SizedBox(height: 12),
             Text('note_caps'.tr, style: heading),
             const SizedBox(height: 4),
             Text(note, style: base),
           ],
           const SizedBox(height: 12),
-          const _PerforatedDivider(),
+          const PerforatedDivider(),
           const SizedBox(height: 12),
           Text(
             message,
@@ -184,7 +184,7 @@ class ReceiptCard extends StatelessWidget {
             style: base?.copyWith(color: Colors.black54),
           ),
           const SizedBox(height: 16),
-          const _PerforatedDivider(),
+          const PerforatedDivider(),
           const SizedBox(height: 12),
           Center(
             child: bw.BarcodeWidget(
@@ -313,8 +313,9 @@ class _TotalRow extends StatelessWidget {
   }
 }
 
-class _PerforatedDivider extends StatelessWidget {
-  const _PerforatedDivider();
+/// The dashed line between the parts of a receipt.
+class PerforatedDivider extends StatelessWidget {
+  const PerforatedDivider({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -11,6 +11,16 @@ import 'db_seed_orders.dart';
 import 'pos_schema.dart';
 import 'db_products.dart';
 
+/// The chosen file is not a backup of this app.
+class InvalidBackupException implements Exception {
+  const InvalidBackupException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'Not a valid AB POS backup: $reason';
+}
+
 class DBProvider {
   DBProvider._();
 
@@ -107,6 +117,11 @@ class DBProvider {
     return databasePath();
   }
 
+  /// Where backups are stored on this phone.
+  Future<Directory> backupDirectory() async => Directory(
+    join((await getApplicationDocumentsDirectory()).path, 'backups'),
+  );
+
   Future<String> exportDatabaseBackup({
     String exporter = 'backup_page',
     String? targetDirectoryOverride,
@@ -120,9 +135,7 @@ class DBProvider {
     await close();
 
     final baseDirectory = targetDirectoryOverride == null
-        ? Directory(
-            join((await getApplicationDocumentsDirectory()).path, 'backups'),
-          )
+        ? await backupDirectory()
         : Directory(targetDirectoryOverride);
     await baseDirectory.create(recursive: true);
 
@@ -367,12 +380,12 @@ class DBProvider {
           .where((table) => !tableNames.contains(table))
           .toList();
       if (missingTables.isNotEmpty) {
-        throw Exception(
-          'Selected file is not a valid AB POS backup. Missing tables: ${missingTables.join(', ')}',
+        throw InvalidBackupException(
+          'missing tables: ${missingTables.join(', ')}',
         );
       }
     } on DatabaseException catch (error) {
-      throw Exception('Selected file is not a readable SQLite backup. $error');
+      throw InvalidBackupException('$error');
     } finally {
       await validationDb?.close();
     }

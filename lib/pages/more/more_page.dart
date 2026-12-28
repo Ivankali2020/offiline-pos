@@ -3,11 +3,10 @@ import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/services/app_refresh_service.dart';
 import 'package:abpos/theme/app_theme.dart';
-import 'package:abpos/widgets/app_bottom_sheet.dart';
 import 'package:abpos/widgets/app_link_group.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
-import 'package:abpos/widgets/form/form_action_buttons.dart';
+import 'package:abpos/widgets/confirm_action.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -70,7 +69,7 @@ class MorePage extends StatelessWidget {
             AppLink(
               label: 'check_for_update'.tr,
               icon: LucideIcons.download,
-              onTap: () => _checkForUpdate(updates),
+              onTap: () => Get.toNamed(AppRoutes.update),
               trailing: _buildUpdateStatus(updates),
             ),
             // Deletes everything, so it must never reach a shop.
@@ -106,38 +105,17 @@ class MorePage extends StatelessWidget {
   }
 
   static Widget _buildUpdateStatus(UpdateController updates) {
-    if (updates.isChecking.value) {
-      return const SizedBox.square(
-        dimension: 18,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
-    if (updates.updateAvailable.value) return AppBadge('new'.tr);
+    if (updates.hasUpdate) return AppBadge('new'.tr);
     return Text('v${updates.currentVersion.value}', style: AppText.detail);
   }
 
-  static Future<void> _checkForUpdate(UpdateController updates) async {
-    if (updates.isChecking.value) return;
-    if (!updates.updateAvailable.value) await updates.checkForUpdate();
-    updates.showUpdateDialog();
-  }
-
   static Future<void> _confirmTestSeed(BuildContext context) async {
-    final confirmed = await AppBottomSheet.show<bool>(
+    final confirmed = await confirmAction(
       context,
       title: 'reset_seed_title'.tr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('reset_seed_content'.tr),
-          const SizedBox(height: AppSpace.lg),
-          FormActionButtons(
-            confirmLabel: 'reset'.tr,
-            isDestructive: true,
-            onConfirm: () => Get.back(result: true),
-          ),
-        ],
-      ),
+      message: 'reset_seed_content'.tr,
+      confirmLabel: 'reset'.tr,
+      isDestructive: true,
     );
     if (confirmed != true) return;
 

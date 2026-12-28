@@ -13,6 +13,7 @@ import 'package:abpos/pages/product/product_form_page.dart';
 import 'package:abpos/pages/product/product_detail_page.dart';
 import 'package:abpos/pages/product/product_list_page.dart';
 import 'package:abpos/pages/settings/settings_page.dart';
+import 'package:abpos/pages/settings/update_page.dart';
 import 'package:abpos/pages/manage/brand_page.dart';
 import 'package:abpos/pages/manage/category_page.dart';
 import 'package:abpos/pages/manage/attribute_form_page.dart';
@@ -40,9 +41,15 @@ abstract class AppPages {
     GetPage(name: AppRoutes.productForm, page: () => const ProductFormPage()),
     GetPage(name: AppRoutes.checkout, page: () => const CheckoutPage()),
     GetPage(name: AppRoutes.orders, page: () => const OrderHistoryPage()),
-    GetPage(name: AppRoutes.orderProducts, page: () => const OrderProductListPage()),
+    GetPage(
+      name: AppRoutes.orderProducts,
+      page: () => const OrderProductListPage(),
+    ),
     GetPage(name: AppRoutes.orderReturns, page: () => const OrderReturnPage()),
-    GetPage(name: AppRoutes.orderReturnCreate, page: () => const OrderReturnFormPage()),
+    GetPage(
+      name: AppRoutes.orderReturnCreate,
+      page: () => const OrderReturnFormPage(),
+    ),
     GetPage(name: AppRoutes.purchases, page: () => const PurchaseHistoryPage()),
     GetPage(
       name: AppRoutes.purchaseCreate,
@@ -74,6 +81,7 @@ abstract class AppPages {
     ),
     GetPage(name: AppRoutes.csvImport, page: () => const ImportPage()),
     GetPage(name: AppRoutes.printers, page: () => const PrinterPage()),
+    GetPage(name: AppRoutes.update, page: () => const UpdatePage()),
     GetPage(name: AppRoutes.overview, page: () => const OverviewPage()),
   ];
 }

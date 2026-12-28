@@ -25,4 +25,5 @@ abstract class AppRoutes {
   static const csvImport = '/csv-import';
   static const printers = '/printers';
   static const overview = '/overview';
+  static const update = '/update';
 }

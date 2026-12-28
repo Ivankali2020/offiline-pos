@@ -6,6 +6,7 @@ import 'package:abpos/pages/dashboard/dashboard_page.dart';
 import 'package:abpos/pages/more/more_page.dart';
 import 'package:abpos/pages/order/order_history_page.dart';
 import 'package:abpos/pages/product/product_list_page.dart';
+import 'package:abpos/pages/settings/update_page.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -66,6 +67,14 @@ class _MainShellState extends State<MainShell> {
 
   /// How often each tab was rebuilt from scratch.
   final Map<int, int> _rebuilds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => offerPendingUpdate(context),
+    );
+  }
 
   void _select(int index) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -152,11 +161,7 @@ class _MainShellState extends State<MainShell> {
 
     final updates = Get.find<UpdateController>();
     return Obx(
-      () => Badge(
-        isLabelVisible: updates.updateAvailable.value,
-        smallSize: 8,
-        child: icon,
-      ),
+      () => Badge(isLabelVisible: updates.hasUpdate, smallSize: 8, child: icon),
     );
   }
 }

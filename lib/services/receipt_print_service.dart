@@ -45,7 +45,7 @@ Future<void> printReceipt(
               'name': target.name,
               'address': '$address',
             })
-          : 'print_try_again'.tr,
+          : 'please_try_again'.tr,
     );
   }
 }
