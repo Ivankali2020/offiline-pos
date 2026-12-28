@@ -39,6 +39,11 @@ Future<void> confirmDelete(
   try {
     await onConfirm();
   } on DatabaseException {
-    Get.snackbar('error'.tr, 'delete_in_use_error'.trParams({'name': name}));
+    showInUseError(name);
   }
+}
+
+/// Tells that [name] cannot be deleted because other records point to it.
+void showInUseError(String name) {
+  Get.snackbar('error'.tr, 'delete_in_use_error'.trParams({'name': name}));
 }

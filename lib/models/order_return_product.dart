@@ -15,6 +15,13 @@ class OrderReturnProduct {
   final String? productName;
   final String? variantName;
 
+  /// `AAA Shirt (Red)`
+  String get label {
+    final name = productName?.trim() ?? '-';
+    final variant = variantName?.trim() ?? '';
+    return variant.isEmpty ? name : '$name ($variant)';
+  }
+
   OrderReturnProduct({
     this.id,
     required this.orderReturnId,

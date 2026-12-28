@@ -22,6 +22,14 @@ class OrderDetailPage extends StatefulWidget {
 
   final Order order;
 
+  /// Opens the receipt of a stored order.
+  static void open(int orderId) {
+    final order = Get.find<OrderController>().orders.firstWhereOrNull(
+      (order) => order.id == orderId,
+    );
+    if (order != null) Get.to(() => OrderDetailPage(order: order));
+  }
+
   @override
   State<OrderDetailPage> createState() => _OrderDetailPageState();
 }

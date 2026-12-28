@@ -21,6 +21,19 @@ class OrderProduct {
   final String? productName;
   final String? variantName;
 
+  /// The number and the time of its order. Only the list of sold items has them.
+  final String? invoiceNumber;
+  final String? orderedAt;
+
+  /// `AAA Shirt (Red)`
+  String get label {
+    final name = productName?.trim() ?? '-';
+    final variant = variantName?.trim() ?? '';
+    return variant.isEmpty ? name : '$name ($variant)';
+  }
+
+  double get total => price * quantity;
+
   OrderProduct({
     this.id,
     required this.orderId,
@@ -39,6 +52,8 @@ class OrderProduct {
     this.updatedAt,
     this.productName,
     this.variantName,
+    this.invoiceNumber,
+    this.orderedAt,
   });
 
   factory OrderProduct.fromMap(Map<String, Object?> map) {
@@ -60,6 +75,8 @@ class OrderProduct {
       updatedAt: map['updated_at'] as String?,
       productName: map['product_name'] as String?,
       variantName: map['variant_name'] as String?,
+      invoiceNumber: map['invoice_number'] as String?,
+      orderedAt: map['ordered_at'] as String?,
     );
   }
 

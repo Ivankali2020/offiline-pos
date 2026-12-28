@@ -14,6 +14,11 @@ class OrderReturn {
   
   // For UI display
   final String? originalInvoiceNumber;
+  final String? customerName;
+
+  /// How many pieces came back, and how many of them went back to the stock.
+  final int quantity;
+  final int restockedQuantity;
 
   OrderReturn({
     this.id,
@@ -27,6 +32,9 @@ class OrderReturn {
     this.updatedAt,
     this.returnProducts,
     this.originalInvoiceNumber,
+    this.customerName,
+    this.quantity = 0,
+    this.restockedQuantity = 0,
   });
 
   Map<String, dynamic> toMap() {
@@ -55,6 +63,9 @@ class OrderReturn {
       createdAt: map['created_at'] != null ? DateTime.tryParse(map['created_at']) : null,
       updatedAt: map['updated_at'] != null ? DateTime.tryParse(map['updated_at']) : null,
       originalInvoiceNumber: map['original_invoice_number'],
+      customerName: map['customer_name'],
+      quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      restockedQuantity: (map['restocked_quantity'] as num?)?.toInt() ?? 0,
       returnProducts: returnProducts,
     );
   }

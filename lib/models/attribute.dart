@@ -1,10 +1,16 @@
 class Attribute {
+  static const textType = 'text';
+  static const colorType = 'color';
+  static const types = [textType, colorType];
+
   final int? id;
   final int sellerId;
   final String name;
   final String type;
   final String? createdAt;
   final String? updatedAt;
+
+  bool get isColor => type.trim().toLowerCase() == colorType;
 
   Attribute({
     this.id,

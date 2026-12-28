@@ -27,9 +27,9 @@ The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `
 
 ### Startup and state
 
-`main()` awaits `AppBindings.initServices()`, which opens the database and registers most controllers with `permanent: true`. Pages use `Get.find`. The exceptions are `OrderReturnController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
+`main()` awaits `AppBindings.initServices()`, which opens the database and registers most controllers with `permanent: true`. Pages use `Get.find`. The exceptions are `OrderReturnController`, `OrderProductController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
 
-Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand (`OrderProductController` is currently missing).
+Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand.
 
 Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. The navigation drawer is in `widgets/app_scaffold.dart`.
 
@@ -54,6 +54,7 @@ These are spread over several repositories and must stay consistent:
 - Returns rewrite the original sale: `OrderReturnRepository` lowers `orders.total_price` and the line's `quantity` and `profit`. Orders therefore already show amounts net of returns. `deleteOrderReturn` must reverse each of those changes.
 - Products with variants are saved with price and stock of 0 on the product row; the real values are in `variants`. Read stock through `ProductController.availableStock` or `stockForLine`, not `product.stockQuantity`. Both pickers ask for the variant with `VariantPickerSheet`.
 - Edit variants with `VariantRepository.syncForProduct`, which keeps their ids. Orders and purchases reference those ids, so a variant with history cannot be deleted (`VariantInUseException`).
+- Products point to attribute values through `product_attribute_values`, but variants keep theirs as JSON text in `variants.attributes`, which no foreign key protects. Check `AttributeRepository.isAttributeUsed` or `isValueUsed` before deleting one.
 - `expanses.transaction_type` is `expense`, `capital` or `drawing`, and dashboard totals treat them differently.
 
 ### Printing

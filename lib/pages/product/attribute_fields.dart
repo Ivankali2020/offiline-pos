@@ -4,6 +4,8 @@ import 'package:abpos/controllers/attribute_controller.dart';
 import 'package:abpos/models/attribute.dart';
 import 'package:abpos/models/attribute_value.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/color_code.dart';
+import 'package:abpos/widgets/color_dot.dart';
 import 'package:abpos/widgets/form/add_button.dart';
 import 'package:abpos/widgets/form/custom_dropdown_field.dart';
 import 'package:flutter/material.dart';
@@ -206,19 +208,13 @@ class _AttributeFieldsState extends State<AttributeFields> {
   }
 
   Widget _buildValue(AttributeValue value) {
-    final color = _parseColor(value.colorCode);
+    final color = parseColorCode(value.colorCode);
     return Row(
       children: [
         if (color != null)
-          Container(
-            width: 14,
-            height: 14,
-            margin: const EdgeInsets.only(right: AppSpace.sm),
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.border),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpace.sm),
+            child: ColorDot(color),
           ),
         Expanded(
           child: Text(
@@ -229,11 +225,5 @@ class _AttributeFieldsState extends State<AttributeFields> {
         ),
       ],
     );
-  }
-
-  static Color? _parseColor(String? code) {
-    final hex = code?.trim().replaceFirst('#', '') ?? '';
-    final value = hex.length == 6 ? int.tryParse('FF$hex', radix: 16) : null;
-    return value == null ? null : Color(value);
   }
 }

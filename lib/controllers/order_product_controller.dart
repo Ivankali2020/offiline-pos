@@ -1,13 +1,16 @@
-import 'package:get/get.dart';
 import 'package:abpos/data/repositories/order_product_repository.dart';
 import 'package:abpos/models/order_product.dart';
+import 'package:abpos/utils/date_range.dart';
+import 'package:get/get.dart';
 
+/// Every product that was sold. Its page registers it, so the long list is only
+/// loaded while it is open.
 class OrderProductController extends GetxController {
   final OrderProductRepository _repository = OrderProductRepository();
   final RxList<OrderProduct> orderProducts = <OrderProduct>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
-  final Rxn<DateTime> filterStartDate = Rxn<DateTime>();
-  final Rxn<DateTime> filterEndDate = Rxn<DateTime>();
+  final Rx<DateRange> dateRange = DateRange.all.obs;
 
   @override
   void onInit() {
@@ -16,47 +19,22 @@ class OrderProductController extends GetxController {
   }
 
   Future<void> loadOrderProducts() async {
-    final items = await _repository.findAll(
-      startDate: filterStartDate.value,
-      endDate: filterEndDate.value,
-      search: searchQuery.value,
-    );
-    orderProducts.assignAll(items);
+    try {
+      orderProducts.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
-  bool get hasActiveFilters => activeFilterCount > 0;
+  List<OrderProduct> get filteredOrderProducts {
+    final query = searchQuery.value.trim().toLowerCase();
+    final range = dateRange.value;
 
-  int get activeFilterCount {
-    var count = 0;
-    if (searchQuery.value.trim().isNotEmpty) count++;
-    if (filterStartDate.value != null || filterEndDate.value != null) count++;
-    return count;
+    return orderProducts.where((item) {
+      return range.contains(DateTime.tryParse(item.orderedAt ?? '')) &&
+          (query.isEmpty ||
+              item.label.toLowerCase().contains(query) ||
+              (item.invoiceNumber ?? '').toLowerCase().contains(query));
+    }).toList();
   }
-
-  void updateSearch(String value) {
-    searchQuery.value = value;
-    loadOrderProducts();
-  }
-
-  void setDateRange(DateTime? start, DateTime? end) {
-    filterStartDate.value = start;
-    filterEndDate.value = end;
-    loadOrderProducts();
-  }
-
-  void clearFilters() {
-    searchQuery.value = '';
-    filterStartDate.value = null;
-    filterEndDate.value = null;
-    loadOrderProducts();
-  }
-
-  double get totalProfit =>
-      orderProducts.fold(0, (sum, item) => sum + item.profit);
-
-  double get totalRevenue =>
-      orderProducts.fold(0, (sum, item) => sum + item.price * item.quantity);
-
-  int get totalQuantity =>
-      orderProducts.fold(0, (sum, item) => sum + item.quantity);
 }

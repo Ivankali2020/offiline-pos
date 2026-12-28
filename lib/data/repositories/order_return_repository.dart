@@ -2,27 +2,35 @@ import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
 
-
 class OrderReturnRepository {
+  /// Returns with what is known from their order and their products.
+  static const _select = '''
+    SELECT
+      r.*,
+      o.invoice_number AS original_invoice_number,
+      o.customer_name,
+      SUM(rp.quantity) AS quantity,
+      SUM(CASE WHEN rp.is_restocked = 1 THEN rp.quantity ELSE 0 END)
+        AS restocked_quantity
+    FROM order_returns r
+    LEFT JOIN orders o ON o.id = r.order_id
+    LEFT JOIN order_return_products rp ON rp.order_return_id = r.id
+  ''';
+
   Future<List<OrderReturn>> getOrderReturns() async {
     final db = await DBProvider.instance.database;
-    final results = await db.rawQuery('''
-      SELECT or_ret.*, o.invoice_number as original_invoice_number
-      FROM order_returns or_ret
-      LEFT JOIN orders o ON or_ret.order_id = o.id
-      ORDER BY or_ret.created_at DESC
-    ''');
+    final results = await db.rawQuery(
+      '$_select GROUP BY r.id ORDER BY r.created_at DESC',
+    );
     return results.map((map) => OrderReturn.fromMap(map)).toList();
   }
 
   Future<OrderReturn?> getOrderReturn(int id) async {
     final db = await DBProvider.instance.database;
-    final results = await db.rawQuery('''
-      SELECT or_ret.*, o.invoice_number as original_invoice_number
-      FROM order_returns or_ret
-      LEFT JOIN orders o ON or_ret.order_id = o.id
-      WHERE or_ret.id = ?
-    ''', [id]);
+    final results = await db.rawQuery(
+      '$_select WHERE r.id = ? GROUP BY r.id',
+      [id],
+    );
 
     if (results.isEmpty) return null;
 

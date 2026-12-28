@@ -6,6 +6,7 @@ import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/expense_category_controller.dart';
 import 'package:abpos/controllers/expense_controller.dart';
 import 'package:abpos/controllers/order_controller.dart';
+import 'package:abpos/controllers/order_product_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
@@ -41,6 +42,9 @@ class AppRefreshService {
     }
     if (Get.isRegistered<OrderController>()) {
       futures.add(Get.find<OrderController>().loadOrders());
+    }
+    if (Get.isRegistered<OrderProductController>()) {
+      futures.add(Get.find<OrderProductController>().loadOrderProducts());
     }
     if (Get.isRegistered<OrderReturnController>()) {
       futures.add(Get.find<OrderReturnController>().loadReturns());
