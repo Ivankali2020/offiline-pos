@@ -62,7 +62,13 @@ These are spread over several repositories and must stay consistent:
 
 ### Printing
 
-Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart` fills a `ThermalReceiptWidget` for a sale, a purchase or a test, and `printReceipt` in `services/receipt_print_service.dart` captures it with the `screenshot` package, converts it with `compileReceiptPayload` and sends it over a TCP socket. It prints on the default printer of the Printers page (address `host` or `host:port`, default port 9100) and tells the user when that fails. Only network printers work.
+Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart` fills a `ThermalReceiptWidget` for a sale, a purchase or a test, and `printReceipt` in `services/receipt_print_service.dart` captures it with the `screenshot` package, converts it with `compileReceiptPayload` and sends it to the default printer of the Printers page. It tells the user when that fails.
+
+`PrinterAddress.tryParse` decides from the stored address how to send: `host` or `host:port` (default port 9100) is a network printer, reached over a TCP socket, and a MAC address is a Bluetooth printer. Don't rely on `printers.type`: old rows can say `bluetooth` or `usb` next to an IP address.
+
+`BluetoothPrinterService` uses `flutter_classic_bluetooth` for the permissions, the search and the pairing, but sends receipts through our own `BluetoothPrintChannel.kt`, because the package writes on the main thread and a printer without paper would freeze the app. Bluetooth works on Android only.
+
+`settings.paper_size` (58 or 80, `ReceiptPaper` in Dart) sets the width of the receipt image. One logical pixel is one dot of the printer: 384 on 58 mm, 576 on 80 mm.
 
 `PrinterRepository` keeps exactly one printer the default as long as there are any.
 
@@ -73,7 +79,7 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 ## UI conventions
 
 - All user-facing text goes through `'key'.tr`. Add each key to both `en_US` and `my_MM` in `lib/data/translations.dart`; the two maps currently have identical keys. The default locale is Burmese (`my_MM`).
-- Every page uses the same parts: `AppPage` for the frame (title, search, actions, + button, one main button in `bottomBar`), `AppCard`, `AppSection`, `AppListTile`, `AppRecordCard` and `AppLinkGroup` for content, `AppBottomSheet.show` for sheets, `confirmAction` and `confirmDelete` for questions, and the fields in `widgets/form/`.
+- Every page uses the same parts: `AppPage` for the frame (title, search, actions, + button, one main button in `bottomBar`), `AppCard`, `AppSection`, `AppListTile`, `AppRecordCard` and `AppLinkGroup` for content, `AppChoiceCards` for a choice of two or three, `AppBottomSheet.show` for sheets, `confirmAction` and `confirmDelete` for questions, and the fields in `widgets/form/`.
 - Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.
 
 ## Tests

@@ -55,6 +55,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   barcode_widget: ^2.0.4
+  flutter_classic_bluetooth: ^1.7.8
 
 dev_dependencies:
   flutter_test:

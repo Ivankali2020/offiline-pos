@@ -5,9 +5,11 @@ import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/models/printer.dart';
 import 'package:abpos/models/printer_address.dart';
 import 'package:abpos/routes/app_routes.dart';
+import 'package:abpos/services/bluetooth_printer_service.dart';
 import 'package:abpos/services/receipt_printer_utils.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:screenshot/screenshot.dart';
 
@@ -33,21 +35,43 @@ Future<void> printReceipt(
   }
 
   try {
-    await _send(await _compile(receipt), address);
+    final payload = await _compile(receipt);
+    await switch (address) {
+      NetworkAddress() => _sendOverNetwork(payload, address),
+      BluetoothAddress(:final mac) => BluetoothPrinterService.send(
+        payload,
+        mac,
+      ),
+    };
     Get.snackbar('success'.tr, 'print_success'.tr);
+  } on BluetoothProblem catch (problem) {
+    _showProblem('print_failed'.tr, problem.message);
   } catch (error, stack) {
     debugPrint('Printing on $address failed: $error\n$stack');
-    final isOffline = error is SocketException || error is TimeoutException;
     _showProblem(
       'print_failed'.tr,
-      isOffline
-          ? 'printer_offline'.trParams({
-              'name': target.name,
-              'address': '$address',
-            })
+      _isOffline(error)
+          ? _offlineMessage(target, address)
           : 'please_try_again'.tr,
     );
   }
+}
+
+bool _isOffline(Object error) =>
+    error is SocketException ||
+    error is TimeoutException ||
+    error is PlatformException && error.code == 'offline';
+
+String _offlineMessage(Printer printer, PrinterAddress address) {
+  return switch (address) {
+    NetworkAddress() => 'printer_offline'.trParams({
+      'name': printer.name,
+      'address': '$address',
+    }),
+    BluetoothAddress() => 'bluetooth_printer_offline'.trParams({
+      'name': printer.name,
+    }),
+  };
 }
 
 /// The receipt as an image in the language of the printer.
@@ -61,7 +85,7 @@ Future<List<int>> _compile(ThermalReceiptWidget receipt) async {
   return compileReceiptPayload(image);
 }
 
-Future<void> _send(List<int> payload, PrinterAddress address) async {
+Future<void> _sendOverNetwork(List<int> payload, NetworkAddress address) async {
   final socket = await Socket.connect(
     address.host,
     address.port,

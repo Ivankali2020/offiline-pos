@@ -1,5 +1,6 @@
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/models/printer.dart';
+import 'package:abpos/models/printer_address.dart';
 import 'package:abpos/pages/manage/printer_form.dart';
 import 'package:abpos/services/receipt_builder.dart';
 import 'package:abpos/services/receipt_print_service.dart';
@@ -96,10 +97,11 @@ class _PrinterCardState extends State<_PrinterCard> {
                   spacing: AppSpace.sm,
                   children: [
                     Text(printer.name, style: AppText.strong),
-                    Text(
-                      textOr(printer.address, 'not_provided'.tr),
-                      style: AppText.detail,
-                    ),
+                    Text(switch (PrinterAddress.tryParse(printer.address)) {
+                      BluetoothAddress(:final mac) =>
+                        '${'bluetooth'.tr} · $mac',
+                      _ => textOr(printer.address, 'not_provided'.tr),
+                    }, style: AppText.detail),
                   ],
                 ),
               ),

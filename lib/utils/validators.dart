@@ -38,6 +38,6 @@ String? requiredCount(String? value) {
   return number == null || number < 0 ? 'invalid_number'.tr : null;
 }
 
-String? requiredPrinterAddress(String? value) =>
+String? requiredNetworkAddress(String? value) =>
     requiredText(value) ??
-    (PrinterAddress.tryParse(value) == null ? 'invalid_address'.tr : null);
+    (NetworkAddress.tryParse(value) == null ? 'invalid_address'.tr : null);
