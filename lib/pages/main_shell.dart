@@ -21,12 +21,26 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   static const _wideWidth = 720.0;
 
-  static const _tabs = [
-    (label: 'tab_home', icon: LucideIcons.house, page: DashboardPage()),
-    (label: 'tab_sell', icon: LucideIcons.shoppingCart, page: SellPage()),
-    (label: 'tab_products', icon: LucideIcons.package, page: ProductListPage()),
-    (label: 'tab_orders', icon: LucideIcons.history, page: OrderHistoryPage()),
-    (label: 'tab_more', icon: LucideIcons.menu, page: MorePage()),
+  static const _sellIndex = 1;
+
+  late final _tabs = <({String label, IconData icon, Widget page})>[
+    (
+      label: 'tab_home',
+      icon: LucideIcons.house,
+      page: DashboardPage(onNewSale: () => _select(_sellIndex)),
+    ),
+    (label: 'tab_sell', icon: LucideIcons.shoppingCart, page: const SellPage()),
+    (
+      label: 'tab_products',
+      icon: LucideIcons.package,
+      page: const ProductListPage(),
+    ),
+    (
+      label: 'tab_orders',
+      icon: LucideIcons.history,
+      page: const OrderHistoryPage(),
+    ),
+    (label: 'tab_more', icon: LucideIcons.menu, page: const MorePage()),
   ];
 
   int _index = 0;

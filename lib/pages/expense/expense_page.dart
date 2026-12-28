@@ -27,6 +27,19 @@ class _ExpensePageState extends State<ExpensePage> {
   bool _showSearch = false;
 
   @override
+  void initState() {
+    super.initState();
+    // The quick action on Home goes straight to the form.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final arguments = ModalRoute.of(context)?.settings.arguments;
+      if (arguments is Map && arguments['openForm'] == true) {
+        _showExpenseSheet(context);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();

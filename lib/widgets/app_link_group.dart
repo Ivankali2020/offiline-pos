@@ -88,3 +88,47 @@ class AppLinkGroup extends StatelessWidget {
     );
   }
 }
+
+/// A row of small buttons for the most used actions.
+class AppQuickActions extends StatelessWidget {
+  const AppQuickActions({super.key, required this.links});
+
+  final List<AppLink> links;
+
+  @override
+  Widget build(BuildContext context) {
+    // A label may take two lines; all buttons get the same height.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, link) in links.indexed) ...[
+            if (index > 0) const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: AppCard(
+                onTap: link.onTap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: AppSpace.md,
+                ),
+                child: Column(
+                  children: [
+                    Icon(link.icon, size: 22, color: AppColors.primary),
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      link.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppText.badge,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
