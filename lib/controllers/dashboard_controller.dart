@@ -1,6 +1,42 @@
+import 'dart:math' as math;
+
 import 'package:abpos/data/repositories/dashboard_repository.dart';
 import 'package:abpos/utils/date_range.dart';
 import 'package:get/get.dart';
+
+/// A number of the dashboard that has a card and can be shown in the chart.
+enum DashboardMetric {
+  sales,
+  profit,
+  orders,
+  expenses;
+
+  double of(DashboardTotals totals) => switch (this) {
+    sales => totals.sales,
+    profit => totals.profit,
+    orders => totals.orders,
+    expenses => totals.expenses,
+  };
+}
+
+enum DashboardBucketSize { hour, day, week, month }
+
+/// One bar of the chart.
+class DashboardBucket {
+  const DashboardBucket({
+    required this.start,
+    required this.end,
+    required this.size,
+    required this.totals,
+  });
+
+  final DateTime start;
+
+  /// The last day in this bar.
+  final DateTime end;
+  final DashboardBucketSize size;
+  final DashboardTotals totals;
+}
 
 class DashboardController extends GetxController {
   final DashboardRepository _repository = DashboardRepository();
@@ -16,32 +52,30 @@ class DashboardController extends GetxController {
   final RxInt productsInStock = 0.obs;
   final RxInt totalProducts = 0.obs;
 
-  // Totals and trend of the days in [range].
+  // The chosen period. The cards and the chart use the same numbers.
   final Rx<DateRange> range = DateRange.of(DateRangePreset.thisMonth).obs;
-  final RxDouble filteredSales = 0.0.obs;
-  final RxDouble filteredProfit = 0.0.obs;
-  final RxDouble filteredExpenses = 0.0.obs;
-  final RxList<DashboardTrendPoint> orderTrendPoints =
-      <DashboardTrendPoint>[].obs;
+  final Rx<DashboardMetric> metric = DashboardMetric.sales.obs;
+  final RxList<DashboardBucket> buckets = <DashboardBucket>[].obs;
+  final Rx<DashboardTotals> totals = const DashboardTotals().obs;
+
+  /// Null when there is nothing to compare with.
+  final Rxn<DashboardTotals> previousTotals = Rxn<DashboardTotals>();
+  final RxList<BestSeller> bestSellers = <BestSeller>[].obs;
 
   @override
   void onInit() {
     super.onInit();
     loadMetrics();
-    loadInitialChartData();
   }
 
   double get actualProfit =>
       totalProfit.value - (totalExpenses.value + totalCapital.value);
   double get profitMinusExpenses => totalProfit.value - totalAllExpenses.value;
 
-  /// The months picked by [loadInitialChartData] do not count as a filter.
-  int get activeFilterCount => switch (range.value.preset) {
-    null || DateRangePreset.thisMonth => 0,
-    _ => 1,
-  };
-
   Future<void> loadMetrics() async {
+    // Home shows the period, so it goes first.
+    await loadPeriod();
+
     final results = await Future.wait<dynamic>([
       _repository.countOrders(),
       _repository.totalSales(),
@@ -63,61 +97,105 @@ class DashboardController extends GetxController {
     totalProducts.value = results[5] as int;
     totalCapital.value = results[6] as double;
     totalAllExpenses.value = results[7] as double;
-
-    await loadFilteredMetrics();
   }
 
-  Future<void> loadFilteredMetrics() async {
-    final current = range.value;
-    final start = current.start ?? DateTime(2000);
-    final end = current.end ?? DateTime(2100);
+  Future<void> loadPeriod() async {
+    final current = range.value = range.value.upToDate;
+    final start = current.start, end = current.end;
+    final byHour = start != null && start == end;
+    final before = current.previous;
 
-    final results = await Future.wait([
-      _repository.totalSalesByDateRange(start, end),
-      _repository.totalProfitByDateRange(start, end),
-      _repository.totalExpensesByDateRange(start, end),
-    ]);
+    final time = await _repository.totalsByTime(start, end, byHour: byHour);
+    final previous = before == null
+        ? null
+        : await _repository.totalsByTime(before.start, before.end);
+    final best = await _repository.bestSellers(start, end);
 
-    // The range changed while loading; the newer load has the right numbers.
+    // The period changed while loading; the newer load has the right numbers.
     if (!identical(current, range.value)) return;
-    filteredSales.value = results[0];
-    filteredProfit.value = results[1];
-    filteredExpenses.value = results[2];
-  }
-
-  Future<void> loadChartData() async {
-    final current = range.value;
-    final items = await _repository.orderTrend(
-      startDate: current.start,
-      endDate: current.end,
-    );
-    if (!identical(current, range.value)) return;
-    orderTrendPoints.assignAll(items);
-  }
-
-  /// Shows this month, or the month of the last sale when this month is empty.
-  Future<void> loadInitialChartData() async {
-    range.value = DateRange.of(DateRangePreset.thisMonth);
-    await loadChartData();
-
-    if (orderTrendPoints.isEmpty) {
-      final latest = await _repository.latestOrderDate();
-      if (latest != null) {
-        range.value = DateRange(
-          start: DateTime(latest.year, latest.month, 1),
-          end: DateTime(latest.year, latest.month + 1, 0),
-        );
-        await loadChartData();
-      }
-    }
-    await loadFilteredMetrics();
+    totals.value = _sum(time.values);
+    previousTotals.value = previous == null || previous.isEmpty
+        ? null
+        : _sum(previous.values);
+    bestSellers.assignAll(best);
+    buckets.assignAll(byHour ? _hours(start, time) : _days(current, time));
   }
 
   /// Clearing the filter goes back to this month.
-  Future<void> applyRange(DateRange value) async {
+  Future<void> applyRange(DateRange value) {
     range.value = value.isActive
         ? value
         : DateRange.of(DateRangePreset.thisMonth);
-    await Future.wait([loadChartData(), loadFilteredMetrics()]);
+    return loadPeriod();
+  }
+
+  static DashboardTotals _sum(Iterable<DashboardTotals> values) =>
+      values.fold(const DashboardTotals(), (sum, value) => sum + value);
+
+  /// One bar per hour, at least from 8 to 20 o'clock.
+  static List<DashboardBucket> _hours(
+    DateTime day,
+    Map<DateTime, DashboardTotals> time,
+  ) {
+    final hours = time.keys.map((key) => key.hour);
+    final first = hours.fold(8, math.min);
+    final last = hours.fold(20, math.max);
+    return [
+      for (var hour = first; hour <= last; hour++)
+        DashboardBucket(
+          start: DateTime(day.year, day.month, day.day, hour),
+          end: day,
+          size: DashboardBucketSize.hour,
+          totals:
+              time[DateTime(day.year, day.month, day.day, hour)] ??
+              const DashboardTotals(),
+        ),
+    ];
+  }
+
+  /// One bar per day, week or month, also for days without a sale.
+  static List<DashboardBucket> _days(
+    DateRange range,
+    Map<DateTime, DashboardTotals> time,
+  ) {
+    final days = time.keys.toList()..sort();
+    final first = range.start ?? days.firstOrNull;
+    final last = range.end ?? days.lastOrNull;
+    if (first == null || last == null || last.isBefore(first)) return const [];
+
+    final count = DateRange.dayCount(first, last);
+    final size = count <= 31
+        ? DashboardBucketSize.day
+        : count <= 182
+        ? DashboardBucketSize.week
+        : DashboardBucketSize.month;
+
+    final buckets = <DashboardBucket>[];
+    var start = DateTime(first.year, first.month, first.day);
+    while (!start.isAfter(last)) {
+      final next = switch (size) {
+        DashboardBucketSize.week => DateTime(
+          start.year,
+          start.month,
+          start.day + 7,
+        ),
+        DashboardBucketSize.month => DateTime(start.year, start.month + 1, 1),
+        _ => DateTime(start.year, start.month, start.day + 1),
+      };
+      final end = DateTime(next.year, next.month, next.day - 1);
+      buckets.add(
+        DashboardBucket(
+          start: start,
+          end: end.isAfter(last) ? last : end,
+          size: size,
+          totals: _sum([
+            for (final MapEntry(key: day, value: totals) in time.entries)
+              if (!day.isBefore(start) && day.isBefore(next)) totals,
+          ]),
+        ),
+      );
+      start = next;
+    }
+    return buckets;
   }
 }

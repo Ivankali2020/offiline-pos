@@ -67,9 +67,7 @@ class AppRefreshService {
       futures.add(Get.find<PrinterController>().loadPrinters());
     }
     if (Get.isRegistered<DashboardController>()) {
-      final dashboard = Get.find<DashboardController>();
-      futures.add(dashboard.loadMetrics());
-      futures.add(dashboard.loadInitialChartData());
+      futures.add(Get.find<DashboardController>().loadMetrics());
     }
 
     await Future.wait(futures);

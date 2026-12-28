@@ -1,3 +1,5 @@
+import 'package:abpos/controllers/order_controller.dart';
+import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
 import 'package:abpos/pages/cart/sell_page.dart';
 import 'package:abpos/pages/dashboard/dashboard_page.dart';
@@ -22,12 +24,26 @@ class _MainShellState extends State<MainShell> {
   static const _wideWidth = 720.0;
 
   static const _sellIndex = 1;
+  static const _productsIndex = 2;
+  static const _ordersIndex = 3;
 
   late final _tabs = <({String label, IconData icon, Widget page})>[
     (
       label: 'tab_home',
       icon: LucideIcons.house,
-      page: DashboardPage(onNewSale: () => _select(_sellIndex)),
+      page: DashboardPage(
+        onNewSale: () => _select(_sellIndex),
+        onOpenOrders: (range) {
+          Get.find<OrderController>().dateRange.value = range;
+          _selectFresh(_ordersIndex);
+        },
+        onOpenOutOfStock: () {
+          Get.find<ProductController>()
+            ..resetFilters()
+            ..showEmptyStockOnly.value = true;
+          _selectFresh(_productsIndex);
+        },
+      ),
     ),
     (label: 'tab_sell', icon: LucideIcons.shoppingCart, page: const SellPage()),
     (
@@ -48,12 +64,21 @@ class _MainShellState extends State<MainShell> {
   /// Tabs are built when first opened and then keep their state.
   final Set<int> _opened = {0};
 
+  /// How often each tab was rebuilt from scratch.
+  final Map<int, int> _rebuilds = {};
+
   void _select(int index) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _index = index;
       _opened.add(index);
     });
+  }
+
+  /// Opens a tab without an old search or scroll position.
+  void _selectFresh(int index) {
+    _rebuilds.update(index, (count) => count + 1, ifAbsent: () => 1);
+    _select(index);
   }
 
   @override
@@ -63,7 +88,10 @@ class _MainShellState extends State<MainShell> {
       index: _index,
       children: [
         for (final (index, tab) in _tabs.indexed)
-          _opened.contains(index) ? tab.page : const SizedBox.shrink(),
+          KeyedSubtree(
+            key: ValueKey((index, _rebuilds[index])),
+            child: _opened.contains(index) ? tab.page : const SizedBox.shrink(),
+          ),
       ],
     );
 

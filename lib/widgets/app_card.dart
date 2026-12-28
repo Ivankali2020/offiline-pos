@@ -8,11 +8,15 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(AppSpace.md),
     this.onTap,
+    this.isSelected = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+
+  /// Marks the chosen card of a group.
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +25,9 @@ class AppCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: const BorderSide(color: AppColors.border),
+        side: isSelected
+            ? const BorderSide(color: AppColors.primary, width: 2)
+            : const BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,

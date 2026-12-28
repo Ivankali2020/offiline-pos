@@ -2,11 +2,63 @@ import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 
+/// What an order contains, for showing it in a list.
+class OrderSummary {
+  const OrderSummary({
+    this.items = '',
+    this.quantity = 0,
+    this.profit = 0,
+    this.refunded = 0,
+  });
+
+  /// `Tea ×2, Shirt (Red) ×1`, net of returns: `×0` is fully returned.
+  final String items;
+  final int quantity;
+  final double profit;
+  final double refunded;
+}
+
 class OrderRepository {
   Future<List<Order>> findAll() async {
     final db = await DBProvider.instance.database;
-    final maps = await db.query('orders', orderBy: 'created_at DESC');
+    final maps = await db.query(
+      'orders', // Seed rows have a space where the app writes a `T`.
+      orderBy: "replace(created_at, 'T', ' ') DESC, id DESC",
+    );
     return maps.map((map) => Order.fromMap(map)).toList();
+  }
+
+  /// Summaries of all orders by order id.
+  Future<Map<int, OrderSummary>> findSummaries() async {
+    final db = await DBProvider.instance.database;
+    final rows = await db.rawQuery('''
+      SELECT
+        order_id,
+        GROUP_CONCAT(label, ', ') AS items,
+        SUM(quantity) AS quantity,
+        SUM(profit) AS profit,
+        SUM(total_refunded_amount) AS refunded
+      FROM (
+        SELECT
+          op.order_id, op.quantity, op.profit, op.total_refunded_amount,
+          TRIM(p.name) || IFNULL(' (' || TRIM(v.name) || ')', '') || ' ×' || op.quantity AS label
+        FROM order_products op
+        LEFT JOIN products p ON p.id = op.product_id
+        LEFT JOIN variants v ON v.id = op.variant_id
+        ORDER BY op.id
+      )
+      GROUP BY order_id
+      ''');
+
+    return {
+      for (final row in rows)
+        row['order_id'] as int: OrderSummary(
+          items: row['items'] as String? ?? '',
+          quantity: (row['quantity'] as num?)?.toInt() ?? 0,
+          profit: (row['profit'] as num?)?.toDouble() ?? 0,
+          refunded: (row['refunded'] as num?)?.toDouble() ?? 0,
+        ),
+    };
   }
 
   Future<List<OrderProduct>> findProductsByOrderId(int orderId) async {

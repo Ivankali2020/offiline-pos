@@ -37,7 +37,59 @@ class DateRange {
     };
   }
 
+  /// "Today" chosen yesterday means today, also when the app stayed open.
+  DateRange get upToDate => switch (preset) {
+    null || DateRangePreset.custom => this,
+    final preset => DateRange.of(preset),
+  };
+
   bool get isActive => start != null || end != null;
+
+  /// The period to compare with. While a period is still running, only the same
+  /// number of days counts, so the first week of a month is not compared with a
+  /// whole month. Null when a side is open.
+  DateRange? get previous {
+    final start = this.start, end = this.end;
+    if (start == null || end == null) return null;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final last = end.isAfter(today) && !start.isAfter(today) ? today : end;
+
+    if (preset == DateRangePreset.thisMonth) {
+      final lastOfMonth = DateTime(start.year, start.month, 0);
+      return DateRange(
+        start: DateTime(lastOfMonth.year, lastOfMonth.month, 1),
+        end: DateTime(
+          lastOfMonth.year,
+          lastOfMonth.month,
+          last.day > lastOfMonth.day ? lastOfMonth.day : last.day,
+        ),
+      );
+    }
+
+    final days = preset == DateRangePreset.thisWeek ? 7 : dayCount(start, last);
+    return DateRange(
+      start: DateTime(start.year, start.month, start.day - days),
+      end: DateTime(last.year, last.month, last.day - days),
+    );
+  }
+
+  String get previousLabel => switch (preset) {
+    DateRangePreset.today => 'yesterday'.tr,
+    DateRangePreset.thisWeek => 'last_week'.tr,
+    DateRangePreset.thisMonth => 'last_month'.tr,
+    _ => 'previous_period'.tr,
+  };
+
+  /// Days from [start] to [end], both included.
+  static int dayCount(DateTime start, DateTime end) =>
+      DateTime.utc(
+        end.year,
+        end.month,
+        end.day,
+      ).difference(DateTime.utc(start.year, start.month, start.day)).inDays +
+      1;
 
   bool contains(DateTime? date) {
     if (!isActive) return true;

@@ -10,7 +10,8 @@ import 'package:abpos/controllers/product_controller.dart';
 class OrderController extends GetxController {
   final OrderRepository _repository = OrderRepository();
   final RxList<Order> orders = <Order>[].obs;
-  final RxString invoiceFilter = ''.obs;
+  final RxMap<int, OrderSummary> _summaries = <int, OrderSummary>{}.obs;
+  final RxString searchQuery = ''.obs;
   final Rx<DateRange> dateRange = DateRange.all.obs;
 
   @override
@@ -21,16 +22,27 @@ class OrderController extends GetxController {
 
   Future<void> loadOrders() async {
     final items = await _repository.findAll();
+    _summaries.assignAll(await _repository.findSummaries());
+    dateRange.value = dateRange.value.upToDate;
     orders.assignAll(items);
   }
 
+  OrderSummary summaryOf(Order order) =>
+      _summaries[order.id] ?? const OrderSummary();
+
   List<Order> get filteredOrders {
-    final query = invoiceFilter.value.trim().toLowerCase();
+    final query = searchQuery.value.trim().toLowerCase();
+    bool matches(String? value) =>
+        value?.toLowerCase().contains(query) ?? false;
     final range = dateRange.value;
 
     return orders.where((order) {
-      return order.invoiceNumber.toLowerCase().contains(query) &&
-          range.contains(DateTime.tryParse(order.createdAt ?? ''));
+      return range.contains(DateTime.tryParse(order.createdAt ?? '')) &&
+          (query.isEmpty ||
+              matches(order.invoiceNumber) ||
+              matches(order.customerName) ||
+              matches(order.customerPhone) ||
+              matches(summaryOf(order).items));
     }).toList();
   }
 
@@ -51,9 +63,7 @@ class OrderController extends GetxController {
 
     // Refresh Dashboard if it exists
     if (Get.isRegistered<DashboardController>()) {
-      final dashboard = Get.find<DashboardController>();
-      dashboard.loadMetrics();
-      dashboard.loadChartData();
+      Get.find<DashboardController>().loadMetrics();
     }
 
     if (Get.isRegistered<ProductController>()) {

@@ -70,6 +70,67 @@ class AppActiveFilters extends StatelessWidget {
   }
 }
 
+const _presets = [
+  DateRangePreset.today,
+  DateRangePreset.thisWeek,
+  DateRangePreset.thisMonth,
+];
+
+/// The common periods with one tap, and a calendar for any other dates.
+class AppDateChips extends StatelessWidget {
+  const AppDateChips({
+    super.key,
+    required this.range,
+    required this.onChanged,
+    this.hasAll = false,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final DateRange range;
+  final ValueChanged<DateRange> onChanged;
+
+  /// Whether the dates can also be left open.
+  final bool hasAll;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final isCustom = range.isActive && !_presets.contains(range.preset);
+    const calendar = Icon(LucideIcons.calendarDays, size: 18);
+
+    final chips = [
+      // First, so that the chosen dates are visible without scrolling.
+      ChoiceChip(
+        tooltip: 'custom_range'.tr,
+        avatar: isCustom ? calendar : null,
+        label: isCustom ? Text(range.label) : calendar,
+        selected: isCustom,
+        onSelected: (_) =>
+            DateFilterSheet.show(context, initial: range, onApply: onChanged),
+      ),
+      if (hasAll)
+        ChoiceChip(
+          label: Text('all'.tr),
+          selected: !range.isActive,
+          onSelected: (_) => onChanged(DateRange.all),
+        ),
+      for (final preset in _presets)
+        ChoiceChip(
+          label: Text(DateRange.of(preset).label),
+          selected: range.preset == preset,
+          onSelected: (_) => onChanged(DateRange.of(preset)),
+        ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: padding,
+      child: Row(spacing: AppSpace.sm, children: chips),
+    );
+  }
+}
+
 /// The date filter of every page that has one.
 class DateFilterSheet extends StatefulWidget {
   const DateFilterSheet({
@@ -108,12 +169,6 @@ class DateFilterSheet extends StatefulWidget {
 
 class _DateFilterSheetState extends State<DateFilterSheet> {
   late DateRange _range = widget.initial;
-
-  static const _presets = {
-    DateRangePreset.today: 'today',
-    DateRangePreset.thisWeek: 'this_week',
-    DateRangePreset.thisMonth: 'this_month',
-  };
 
   void _apply(DateRange range) {
     widget.onApply(range);
@@ -154,9 +209,9 @@ class _DateFilterSheetState extends State<DateFilterSheet> {
           spacing: AppSpace.sm,
           runSpacing: AppSpace.sm,
           children: [
-            for (final MapEntry(key: preset, value: label) in _presets.entries)
+            for (final preset in _presets)
               ChoiceChip(
-                label: Text(label.tr),
+                label: Text(DateRange.of(preset).label),
                 selected: _range.preset == preset,
                 onSelected: (_) => _apply(DateRange.of(preset)),
               ),

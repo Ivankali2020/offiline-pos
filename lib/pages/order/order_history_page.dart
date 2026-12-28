@@ -1,11 +1,9 @@
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/models/order.dart';
-import 'package:abpos/pages/order/order_detail_page.dart';
+import 'package:abpos/pages/order/order_card.dart';
 import 'package:abpos/theme/app_theme.dart';
-import 'package:abpos/utils/date_range.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_filters.dart';
-import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -23,46 +21,32 @@ class OrderHistoryPage extends StatelessWidget {
 
     return AppPage(
       title: 'orders'.tr,
-      summary: Obx(() {
-        final orders = controller.filteredOrders;
-        final total = orders.fold(0.0, (sum, order) => sum + order.totalPrice);
-        return AppSummary([
-          formatCount('order', orders.length),
-          formatMoney(total),
-        ]);
-      }),
+      summary: Obx(() => AppSummary(_describe(controller.filteredOrders))),
       search: AppSearch(
-        hint: 'search_invoice_no'.tr,
-        onChanged: (value) => controller.invoiceFilter.value = value,
+        hint: 'search_orders_hint'.tr,
+        onChanged: (value) => controller.searchQuery.value = value,
         canScan: true,
       ),
-      actions: [
-        Obx(
-          () => AppFilterButton(
-            count: controller.dateRange.value.isActive ? 1 : 0,
-            onPressed: () => DateFilterSheet.show(
-              context,
-              initial: controller.dateRange.value,
-              onApply: (range) => controller.dateRange.value = range,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Obx(
+            () => AppDateChips(
+              range: controller.dateRange.value,
+              onChanged: (range) => controller.dateRange.value = range,
+              hasAll: true,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.sm,
+                AppSpace.lg,
+                0,
+              ),
             ),
           ),
-        ),
-      ],
-      body: Column(
-        children: [
-          Obx(() {
-            final range = controller.dateRange.value;
-            return AppActiveFilters(
-              filters: {
-                if (range.isActive)
-                  range.label: () => controller.dateRange.value = DateRange.all,
-              },
-            );
-          }),
           Expanded(
             child: Obx(
-              () => AppListView(
-                items: controller.filteredOrders,
+              () => AppListView<Object>(
+                items: _groupByDay(controller.filteredOrders),
                 onRefresh: controller.loadOrders,
                 empty: AppEmptyState(
                   icon: LucideIcons.receipt,
@@ -70,7 +54,9 @@ class OrderHistoryPage extends StatelessWidget {
                       ? 'no_orders_yet'.tr
                       : 'no_matching_orders'.tr,
                 ),
-                itemBuilder: (order) => _OrderTile(order: order),
+                itemBuilder: (item) => item is Order
+                    ? OrderCard(order: item)
+                    : _DayHeader(item as _Day),
               ),
             ),
           ),
@@ -78,36 +64,66 @@ class OrderHistoryPage extends StatelessWidget {
       ),
     );
   }
+
+  /// The orders with a [_Day] before the first order of each day.
+  static List<Object> _groupByDay(List<Order> orders) {
+    final items = <Object>[];
+    _Day? day;
+    for (final order in orders) {
+      final time = DateTime.tryParse(order.createdAt ?? '');
+      final date = time == null ? null : DateUtils.dateOnly(time);
+      if (day == null || day.date != date) {
+        items.add(day = _Day(date));
+      }
+      day.orders.add(order);
+      items.add(order);
+    }
+    return items;
+  }
 }
 
-class _OrderTile extends StatelessWidget {
-  const _OrderTile({required this.order});
+/// `2 orders`, `9,000 Ks`.
+List<String> _describe(List<Order> orders) => [
+  formatCount('order', orders.length),
+  formatMoney(orders.fold(0.0, (sum, order) => sum + order.totalPrice)),
+];
 
-  final Order order;
+class _Day {
+  _Day(this.date);
+
+  final DateTime? date;
+  final List<Order> orders = [];
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader(this.day);
+
+  final _Day day;
 
   @override
   Widget build(BuildContext context) {
-    final customer = order.customerName?.trim() ?? '';
+    final date = day.date;
 
-    return AppListTile(
-      title: order.invoiceNumber,
-      detail: [
-        formatDateTime(order.createdAt),
-        if (customer.isNotEmpty) customer,
-      ].join(' · '),
-      value: formatMoney(order.totalPrice),
-      badge: _buildStatus(),
-      onTap: () => Get.to(() => OrderDetailPage(order: order)),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Row(
+        children: [
+          Text(
+            date == null ? 'unknown_date'.tr : formatDay(date),
+            style: AppText.strong,
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(
+              _describe(day.orders).join(' · '),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.detail,
+            ),
+          ),
+        ],
+      ),
     );
-  }
-
-  /// Finished orders are the normal case, so only the others get a badge.
-  Widget? _buildStatus() {
-    final status = order.status.trim().toLowerCase();
-    return switch (status) {
-      '' || 'completed' || 'delivered' => null,
-      'cancelled' => AppBadge(order.status, color: AppColors.danger),
-      _ => AppBadge(order.status, color: AppColors.warning),
-    };
   }
 }

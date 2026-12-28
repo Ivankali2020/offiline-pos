@@ -52,6 +52,9 @@ class ProductController extends GetxController {
     ).fold(0, (sum, variant) => sum + variant.stockQuantity);
   }
 
+  int get outOfStockCount =>
+      products.where((product) => availableStock(product) <= 0).length;
+
   /// Stock behind one cart line, or null when it is no longer in the catalog.
   int? stockForLine(int productId, int? variantId) {
     if (variantId != null) {

@@ -257,6 +257,8 @@ void main() {
             updated_at TEXT
           );
         ''');
+          await db.execute(createOrderProductTable);
+          await db.execute(createExpenseTable);
         },
       ),
     );
@@ -286,16 +288,15 @@ void main() {
       ),
     );
 
-    // Run trend for this month
+    // Totals of this month
     final startOfMonth = DateTime(now.year, now.month, 1);
     final endOfMonth = DateTime(now.year, now.month + 1, 0);
 
-    final trendPoints = await dashboardRepo.orderTrend(
-      startDate: startOfMonth,
-      endDate: endOfMonth,
-    );
+    final totals = await dashboardRepo.totalsByTime(startOfMonth, endOfMonth);
 
-    expect(trendPoints.length, equals(1));
+    expect(totals.keys, [DateTime(now.year, now.month, now.day)]);
+    expect(totals.values.single.orders, equals(1));
+    expect(totals.values.single.sales, equals(100));
   });
 
   test('Dashboard expense totals include saved expenses', () async {

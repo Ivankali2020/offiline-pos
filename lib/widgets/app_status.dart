@@ -98,8 +98,7 @@ class AppStat extends StatelessWidget {
   }
 }
 
-/// Cards with one number each, two on a row. With an odd number of stats the
-/// first one gets a row of its own.
+/// Cards with one number each.
 class AppStatGrid extends StatelessWidget {
   const AppStatGrid(this.stats, {super.key});
 
@@ -108,13 +107,26 @@ class AppStatGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cards = [
-      for (final MapEntry(key: label, value: value) in stats.entries)
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: AppStat(label: label, value: value),
-        ),
-    ];
+    return AppCardGrid(
+      cards: [
+        for (final MapEntry(key: label, value: value) in stats.entries)
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: AppStat(label: label, value: value),
+          ),
+      ],
+    );
+  }
+}
+
+/// Cards two on a row. With an odd number the first one gets a row of its own.
+class AppCardGrid extends StatelessWidget {
+  const AppCardGrid({super.key, required this.cards});
+
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
     final firstPair = cards.length.isOdd ? 1 : 0;
 
     return Column(

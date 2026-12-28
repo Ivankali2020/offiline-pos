@@ -24,6 +24,17 @@ String formatCount(String noun, int count) => count == 1
 
 String formatDate(DateTime value) => DateFormat('dd MMM yyyy').format(value);
 
+String formatTime(DateTime value) => DateFormat('hh:mm a').format(value);
+
+/// `Today`, `Yesterday` or the date.
+String formatDay(DateTime value) {
+  final now = DateTime.now();
+  final day = DateTime(value.year, value.month, value.day);
+  if (day == DateTime(now.year, now.month, now.day)) return 'today'.tr;
+  if (day == DateTime(now.year, now.month, now.day - 1)) return 'yesterday'.tr;
+  return formatDate(value);
+}
+
 /// Formats a `created_at` text from the database.
 String formatDateTime(String? raw) {
   if (raw == null || raw.trim().isEmpty) return 'unknown_date'.tr;
