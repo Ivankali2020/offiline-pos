@@ -26,6 +26,7 @@ class MorePage extends StatelessWidget {
           _link('brands', LucideIcons.tag, AppRoutes.brands),
           _link('categories', LucideIcons.layers, AppRoutes.categories),
           _link('attributes', LucideIcons.listTree, AppRoutes.attributes),
+          _link('units', LucideIcons.ruler, AppRoutes.units),
         ],
       ),
       AppLinkGroup(

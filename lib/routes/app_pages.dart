@@ -20,6 +20,7 @@ import 'package:abpos/pages/manage/attribute_form_page.dart';
 import 'package:abpos/pages/manage/attribute_page.dart';
 import 'package:abpos/pages/manage/payment_page.dart';
 import 'package:abpos/pages/manage/supplier_page.dart';
+import 'package:abpos/pages/manage/unit_page.dart';
 import 'package:abpos/pages/expense/expense_category_page.dart';
 import 'package:abpos/pages/expense/expense_chart_page.dart';
 import 'package:abpos/pages/expense/expense_page.dart';
@@ -64,6 +65,7 @@ abstract class AppPages {
     GetPage(name: AppRoutes.backup, page: () => const BackupPage()),
     GetPage(name: AppRoutes.settings, page: () => const SettingsPage()),
     GetPage(name: AppRoutes.brands, page: () => const BrandPage()),
+    GetPage(name: AppRoutes.units, page: () => const UnitPage()),
     GetPage(name: AppRoutes.categories, page: () => const CategoryPage()),
     GetPage(name: AppRoutes.attributes, page: () => const AttributePage()),
     GetPage(

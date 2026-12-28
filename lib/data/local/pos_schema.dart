@@ -92,6 +92,15 @@ CREATE TABLE payment_accounts (
 );
 ''';
 
+const String createUnitTable = '''
+CREATE TABLE units (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  created_at TEXT,
+  updated_at TEXT
+);
+''';
+
 const String createProductTable = '''
 CREATE TABLE products (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,12 +118,32 @@ CREATE TABLE products (
   has_variant INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
   expired_date TEXT,
+  base_unit_id INTEGER,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (seller_id) REFERENCES sellers(id),
   FOREIGN KEY (category_id) REFERENCES categories(id),
   FOREIGN KEY (brand_id) REFERENCES brands(id),
-  FOREIGN KEY (supplier_id) REFERENCES suppliers(id)
+  FOREIGN KEY (supplier_id) REFERENCES suppliers(id),
+  FOREIGN KEY (base_unit_id) REFERENCES units(id)
+);
+''';
+
+/// The units of a product that are bigger than its base unit. The stock and the
+/// prices of the base unit itself are in `products`.
+const String createProductUnitTable = '''
+CREATE TABLE IF NOT EXISTS product_units (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  unit_id INTEGER NOT NULL,
+  conversion_rate REAL NOT NULL,
+  selling_price REAL NOT NULL DEFAULT 0,
+  barcode TEXT,
+  created_at TEXT,
+  updated_at TEXT,
+  UNIQUE (product_id, unit_id),
+  FOREIGN KEY (product_id) REFERENCES products(id),
+  FOREIGN KEY (unit_id) REFERENCES units(id)
 );
 ''';
 
@@ -177,6 +206,8 @@ CREATE TABLE order_products (
   original_buy_price REAL NOT NULL DEFAULT 0,
   original_price REAL NOT NULL DEFAULT 0,
   total_refunded_amount REAL NOT NULL DEFAULT 0,
+  unit_name TEXT,
+  conversion_rate REAL NOT NULL DEFAULT 1,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (order_id) REFERENCES orders(id),
@@ -247,11 +278,14 @@ CREATE TABLE purchase_products (
   cost_price REAL NOT NULL DEFAULT 0,
   sell_price REAL NOT NULL DEFAULT 0,
   total_cost REAL NOT NULL DEFAULT 0,
+  purchase_unit_id INTEGER,
+  purchase_qty INTEGER,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (purchase_id) REFERENCES purchases(id),
   FOREIGN KEY (product_id) REFERENCES products(id),
-  FOREIGN KEY (variant_id) REFERENCES variants(id)
+  FOREIGN KEY (variant_id) REFERENCES variants(id),
+  FOREIGN KEY (purchase_unit_id) REFERENCES units(id)
 );
 ''';
 

@@ -16,6 +16,7 @@ abstract class AppRoutes {
   static const backup = '/backup';
   static const settings = '/settings';
   static const brands = '/brands';
+  static const units = '/units';
   static const categories = '/categories';
   static const attributes = '/attributes';
   static const attributeForm = '/attributes/form';

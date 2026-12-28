@@ -192,7 +192,9 @@ class DBProvider {
       createSupplierTable,
       createPaymentTable,
       createPaymentAccountTable,
+      createUnitTable,
       createProductTable,
+      createProductUnitTable,
       createVariantTable,
       createOrderTable,
       createOrderProductTable,
@@ -252,6 +254,8 @@ class DBProvider {
   }
 
   Future<void> _seedDefaults(Database db) async {
+    await _seedUnits(db);
+
     await db.insert('sellers', {
       'name': 'My Store',
       'phone': '',
@@ -308,6 +312,7 @@ class DBProvider {
     await _ensureExpenseTransactionType(_database!);
     await _ensureExpiredDateColumns(_database!);
     await _ensurePaperSizeColumn(_database!);
+    await _ensureUnits(_database!);
     return _database!;
   }
 
@@ -333,6 +338,64 @@ class DBProvider {
       );
     } catch (_) {
       // Column already exists — safe to ignore
+    }
+  }
+
+  Future<void> _ensureUnits(Database db) async {
+    final tables = await db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'units'",
+    );
+    if (tables.isEmpty) {
+      // Only together with the table, or a deleted unit would come back.
+      await db.transaction((txn) async {
+        await txn.execute(createUnitTable);
+        await _seedUnits(txn);
+      });
+    }
+    await db.execute(createProductUnitTable);
+
+    const unit = 'INTEGER REFERENCES units(id)';
+    await _addColumn(db, 'products', 'base_unit_id', unit);
+    await _addColumn(db, 'order_products', 'unit_name', 'TEXT');
+    await _addColumn(
+      db,
+      'order_products',
+      'conversion_rate',
+      'REAL NOT NULL DEFAULT 1',
+    );
+    await _addColumn(db, 'purchase_products', 'purchase_unit_id', unit);
+    await _addColumn(db, 'purchase_products', 'purchase_qty', 'INTEGER');
+  }
+
+  Future<void> _addColumn(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((row) => row['name'] == column)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+  }
+
+  Future<void> _seedUnits(DatabaseExecutor db) async {
+    final now = DateTime.now().toIso8601String();
+    const names = [
+      'Tablet',
+      'Capsule',
+      'Strip',
+      'Box',
+      'Bottle',
+      'Can',
+      'Case',
+    ];
+    for (final name in names) {
+      await db.insert('units', {
+        'name': name,
+        'created_at': now,
+        'updated_at': now,
+      });
     }
   }
 

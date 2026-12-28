@@ -16,11 +16,13 @@ class NameForm extends StatefulWidget {
     required this.description,
     required this.onSave,
     this.hasDescription = true,
+    this.nameValidator = requiredText,
   });
 
   final String name;
   final String description;
   final bool hasDescription;
+  final FormFieldValidator<String> nameValidator;
   final FutureOr<void> Function(String name, String description) onSave;
 
   static Future<void> show(
@@ -29,6 +31,7 @@ class NameForm extends StatefulWidget {
     String? name,
     String? description,
     bool hasDescription = true,
+    FormFieldValidator<String> nameValidator = requiredText,
     required FutureOr<void> Function(String name, String description) onSave,
   }) {
     return AppBottomSheet.show<void>(
@@ -38,6 +41,7 @@ class NameForm extends StatefulWidget {
         name: name ?? '',
         description: description ?? '',
         hasDescription: hasDescription,
+        nameValidator: nameValidator,
         onSave: onSave,
       ),
     );
@@ -83,7 +87,7 @@ class _NameFormState extends State<NameForm> {
             controller: _name,
             label: 'name'.tr,
             isRequired: true,
-            validator: requiredText,
+            validator: widget.nameValidator,
           ),
           if (widget.hasDescription)
             CustomTextField(

@@ -14,6 +14,7 @@ import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/supplier_controller.dart';
+import 'package:abpos/controllers/unit_controller.dart';
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
 
@@ -32,6 +33,7 @@ class AppBindings extends Bindings {
     Get.put(BrandController(), permanent: true);
     Get.put(CategoryController(), permanent: true);
     Get.put(AttributeController(), permanent: true);
+    Get.put(UnitController(), permanent: true);
     Get.put(ExpenseCategoryController(), permanent: true);
     Get.put(ExpenseController(), permanent: true);
     Get.put(PurchaseController(), permanent: true);
