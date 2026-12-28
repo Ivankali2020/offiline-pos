@@ -10,7 +10,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.backgroundColor,
     this.onBackPressed,
     this.leadingIcon,
-    this.showDrawerButton = false,
     this.titleWidget,
     this.actions,
     this.iconColor,
@@ -22,7 +21,6 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? backgroundColor;
   final VoidCallback? onBackPressed;
   final IconData? leadingIcon;
-  final bool showDrawerButton;
   final Widget? titleWidget;
   final List<Widget>? actions;
   final Color? iconColor;
@@ -36,17 +34,13 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         actionIconColor ?? theme.colorScheme.primary;
 
     return AppBar(
-      leading: IconButton(
-        icon: Icon(
-          showDrawerButton
-              ? (leadingIcon ?? LucideIcons.settings)
-              : LucideIcons.chevronLeft,
-          color: resolvedIconColor,
-        ),
-        onPressed: showDrawerButton
-            ? () => Scaffold.of(context).openDrawer()
-            : (onBackPressed ?? Get.back),
-      ),
+      automaticallyImplyLeading: false,
+      leading: ModalRoute.of(context)?.canPop ?? false
+          ? IconButton(
+              icon: Icon(LucideIcons.chevronLeft, color: resolvedIconColor),
+              onPressed: onBackPressed ?? Get.back,
+            )
+          : null,
       title:
           titleWidget ??
           Column(

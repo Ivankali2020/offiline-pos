@@ -1,10 +1,11 @@
-import 'package:get/get.dart';
 import 'package:abpos/data/repositories/dashboard_repository.dart';
-
-enum DashboardDateFilterPreset { today, thisWeek, thisMonth, custom }
+import 'package:abpos/utils/date_range.dart';
+import 'package:get/get.dart';
 
 class DashboardController extends GetxController {
   final DashboardRepository _repository = DashboardRepository();
+
+  // All-time totals.
   final RxInt totalOrders = 0.obs;
   final RxDouble totalSales = 0.0.obs;
   final RxDouble totalProfit = 0.0.obs;
@@ -14,16 +15,14 @@ class DashboardController extends GetxController {
   final RxDouble totalAllExpenses = 0.0.obs;
   final RxInt productsInStock = 0.obs;
   final RxInt totalProducts = 0.obs;
-  final RxList<DashboardTrendPoint> orderTrendPoints =
-      <DashboardTrendPoint>[].obs;
-  final Rxn<DateTime> chartStartDate = Rxn<DateTime>();
-  final Rxn<DateTime> chartEndDate = Rxn<DateTime>();
-  final Rxn<DashboardDateFilterPreset> chartSelectedPreset =
-      Rxn<DashboardDateFilterPreset>();
 
+  // Totals and trend of the days in [range].
+  final Rx<DateRange> range = DateRange.of(DateRangePreset.thisMonth).obs;
   final RxDouble filteredSales = 0.0.obs;
   final RxDouble filteredProfit = 0.0.obs;
   final RxDouble filteredExpenses = 0.0.obs;
+  final RxList<DashboardTrendPoint> orderTrendPoints =
+      <DashboardTrendPoint>[].obs;
 
   @override
   void onInit() {
@@ -31,6 +30,16 @@ class DashboardController extends GetxController {
     loadMetrics();
     loadInitialChartData();
   }
+
+  double get actualProfit =>
+      totalProfit.value - (totalExpenses.value + totalCapital.value);
+  double get profitMinusExpenses => totalProfit.value - totalAllExpenses.value;
+
+  /// The months picked by [loadInitialChartData] do not count as a filter.
+  int get activeFilterCount => switch (range.value.preset) {
+    null || DateRangePreset.thisMonth => 0,
+    _ => 1,
+  };
 
   Future<void> loadMetrics() async {
     final results = await Future.wait<dynamic>([
@@ -59,133 +68,56 @@ class DashboardController extends GetxController {
   }
 
   Future<void> loadFilteredMetrics() async {
-    final startDate = chartStartDate.value;
-    final endDate = chartEndDate.value;
+    final current = range.value;
+    final start = current.start ?? DateTime(2000);
+    final end = current.end ?? DateTime(2100);
 
-    DateTime start;
-    DateTime end;
-
-    if (startDate != null && endDate != null) {
-      start = DateTime(startDate.year, startDate.month, startDate.day);
-      end = DateTime(endDate.year, endDate.month, endDate.day, 23, 59, 59);
-    } else if (startDate != null) {
-      start = DateTime(startDate.year, startDate.month, startDate.day);
-      end = DateTime(start.year, start.month, start.day, 23, 59, 59);
-    } else if (endDate != null) {
-      start = DateTime(endDate.year, endDate.month, endDate.day);
-      end = DateTime(start.year, start.month, start.day, 23, 59, 59);
-    } else {
-      final now = DateTime.now();
-      start = DateTime(now.year, now.month, 1);
-      end = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
-    }
-
-    final results = await Future.wait<dynamic>([
+    final results = await Future.wait([
       _repository.totalSalesByDateRange(start, end),
       _repository.totalProfitByDateRange(start, end),
       _repository.totalExpensesByDateRange(start, end),
     ]);
 
-    filteredSales.value = results[0] as double;
-    filteredProfit.value = results[1] as double;
-    filteredExpenses.value = results[2] as double;
+    // The range changed while loading; the newer load has the right numbers.
+    if (!identical(current, range.value)) return;
+    filteredSales.value = results[0];
+    filteredProfit.value = results[1];
+    filteredExpenses.value = results[2];
   }
 
-  double get actualProfit => totalProfit.value - (totalExpenses.value + totalCapital.value);
-  double get profitMinusExpenses => totalProfit.value - totalAllExpenses.value;
-
   Future<void> loadChartData() async {
+    final current = range.value;
     final items = await _repository.orderTrend(
-      startDate: chartStartDate.value,
-      endDate: chartEndDate.value,
+      startDate: current.start,
+      endDate: current.end,
     );
+    if (!identical(current, range.value)) return;
     orderTrendPoints.assignAll(items);
   }
 
+  /// Shows this month, or the month of the last sale when this month is empty.
   Future<void> loadInitialChartData() async {
-    _setChartDatePreset(DashboardDateFilterPreset.thisMonth);
+    range.value = DateRange.of(DateRangePreset.thisMonth);
     await loadChartData();
 
     if (orderTrendPoints.isEmpty) {
       final latest = await _repository.latestOrderDate();
       if (latest != null) {
-        chartStartDate.value = DateTime(latest.year, latest.month, 1);
-        chartEndDate.value = DateTime(latest.year, latest.month + 1, 0);
-        chartSelectedPreset.value =
-            null; // Clear preset so it shows the actual dates on UI
+        range.value = DateRange(
+          start: DateTime(latest.year, latest.month, 1),
+          end: DateTime(latest.year, latest.month + 1, 0),
+        );
         await loadChartData();
       }
     }
+    await loadFilteredMetrics();
   }
 
-  void _setChartDatePreset(DashboardDateFilterPreset preset) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    switch (preset) {
-      case DashboardDateFilterPreset.today:
-        chartStartDate.value = today;
-        chartEndDate.value = today;
-        break;
-      case DashboardDateFilterPreset.thisWeek:
-        final startOfWeek = today.subtract(Duration(days: now.weekday - 1));
-        final endOfWeek = startOfWeek.add(const Duration(days: 6));
-        chartStartDate.value = startOfWeek;
-        chartEndDate.value = endOfWeek;
-        break;
-      case DashboardDateFilterPreset.thisMonth:
-        chartStartDate.value = DateTime(now.year, now.month, 1);
-        chartEndDate.value = DateTime(now.year, now.month + 1, 0);
-        break;
-      case DashboardDateFilterPreset.custom:
-        break;
-    }
-
-    chartSelectedPreset.value = preset;
-  }
-
-  Future<void> applyChartDatePreset(DashboardDateFilterPreset preset) async {
-    _setChartDatePreset(preset);
-    await Future.wait([
-      loadChartData(),
-      loadFilteredMetrics(),
-    ]);
-  }
-
-  Future<void> setCustomChartDateRange(DateTime? start, DateTime? end) async {
-    chartStartDate.value = start == null
-        ? null
-        : DateTime(start.year, start.month, start.day);
-    chartEndDate.value = end == null
-        ? null
-        : DateTime(end.year, end.month, end.day);
-    chartSelectedPreset.value = start == null && end == null
-        ? null
-        : DashboardDateFilterPreset.custom;
-    await Future.wait([
-      loadChartData(),
-      loadFilteredMetrics(),
-    ]);
-  }
-
-  Future<void> clearChartFilter() async {
-    chartStartDate.value = null;
-    chartEndDate.value = null;
-    chartSelectedPreset.value = null;
-    await Future.wait([
-      loadChartData(),
-      loadFilteredMetrics(),
-    ]);
-  }
-
-  int get chartActiveFilterCount {
-    // Don't count the default this-month preset as an active filter
-    if (chartSelectedPreset.value == DashboardDateFilterPreset.thisMonth) {
-      return 0;
-    }
-    if (chartStartDate.value != null || chartEndDate.value != null) {
-      return 1;
-    }
-    return 0;
+  /// Clearing the filter goes back to this month.
+  Future<void> applyRange(DateRange value) async {
+    range.value = value.isActive
+        ? value
+        : DateRange.of(DateRangePreset.thisMonth);
+    await Future.wait([loadChartData(), loadFilteredMetrics()]);
   }
 }

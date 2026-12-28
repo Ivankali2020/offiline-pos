@@ -1,25 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:abpos/data/repositories/dashboard_repository.dart';
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_status.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class OrderTrendChart extends StatefulWidget {
-  const OrderTrendChart({
-    super.key,
-    required this.points,
-    required this.filterLabel,
-  });
+  const OrderTrendChart({super.key, required this.points});
 
   final List<DashboardTrendPoint> points;
-  final String filterLabel;
 
   @override
   State<OrderTrendChart> createState() => _OrderTrendChartState();
 }
 
 class _OrderTrendChartState extends State<OrderTrendChart> {
-  static final NumberFormat _numberFormat = NumberFormat('#,##0', 'en_US');
   int? _selectedIndex;
 
   @override
@@ -39,7 +35,10 @@ class _OrderTrendChartState extends State<OrderTrendChart> {
 
     final dx = localPosition.dx - horizontalPadding;
     final pct = dx / chartWidth;
-    final index = (pct * (widget.points.length - 1)).round().clamp(0, widget.points.length - 1);
+    final index = (pct * (widget.points.length - 1)).round().clamp(
+      0,
+      widget.points.length - 1,
+    );
 
     if (_selectedIndex != index) {
       setState(() {
@@ -50,214 +49,68 @@ class _OrderTrendChartState extends State<OrderTrendChart> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final points = widget.points;
+    if (points.isEmpty) {
+      return AppEmptyState(
+        icon: LucideIcons.chartNoAxesCombined,
+        message: 'no_order_trend'.tr,
+      );
+    }
 
-    final totalSales = widget.points.fold<double>(
-      0,
-      (sum, item) => sum + item.totalSales,
-    );
-    final totalOrders = widget.points.fold<int>(
-      0,
-      (sum, item) => sum + item.orderCount,
-    );
+    final index = _selectedIndex;
+    final selected = index != null && index < points.length
+        ? points[index]
+        : null;
 
-    final hasSelection = _selectedIndex != null && _selectedIndex! < widget.points.length;
-    final selectedPoint = hasSelection ? widget.points[_selectedIndex!] : null;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 18,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: hasSelection && selectedPoint != null
-                ? Container(
-                    key: const ValueKey('selection_header'),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.calendarDays, size: 16, color: theme.colorScheme.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                DateFormat('dd MMM yyyy').format(selectedPoint.date),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              Text(
-                                '${selectedPoint.orderCount} ${selectedPoint.orderCount == 1 ? 'order'.tr : 'orders'.tr}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${_numberFormat.format(selectedPoint.totalSales)} MMK',
-                          style: TextStyle(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(LucideIcons.x, size: 16, color: Colors.black45),
-                          onPressed: () => setState(() => _selectedIndex = null),
-                        ),
-                      ],
-                    ),
-                  )
-                : Wrap(
-                    key: const ValueKey('default_header'),
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _InfoChip(icon: LucideIcons.calendarRange, label: widget.filterLabel),
-                      _InfoChip(
-                        icon: LucideIcons.shoppingBag,
-                        label: '$totalOrders ${'orders'.tr.toLowerCase()}',
-                      ),
-                      _InfoChip(
-                        icon: LucideIcons.banknote,
-                        label: '${_numberFormat.format(totalSales)} MMK',
-                      ),
-                    ],
-                  ),
-          ),
-          const SizedBox(height: 18),
-          if (widget.points.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                children: [
-                  const Icon(LucideIcons.chartNoAxesCombined, size: 28),
-                  const SizedBox(height: 10),
-                  Text(
-                    'no_order_trend'.tr,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            )
-          else ...[
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final size = Size(constraints.maxWidth, 210);
-                return GestureDetector(
-                  onTapDown: (details) => _handleGesture(details.localPosition, size),
-                  onPanStart: (details) => _handleGesture(details.localPosition, size),
-                  onPanUpdate: (details) => _handleGesture(details.localPosition, size),
-                  child: SizedBox(
-                    height: 210,
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: _InteractiveTrendLinePainter(
-                        points: widget.points,
-                        color: theme.colorScheme.primary,
-                        selectedIndex: _selectedIndex,
-                      ),
-                      child: Container(),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    DateFormat('dd MMM').format(widget.points.first.date),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ),
-                Text(
-                  DateFormat('dd MMM').format(widget.points.last.date),
-                  style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.10),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The day under the finger, or the whole period.
+        Text(
+          selected == null
+              ? _describe(
+                  points.fold(0, (sum, point) => sum + point.orderCount),
+                  points.fold(0, (sum, point) => sum + point.totalSales),
+                )
+              : '${formatDate(selected.date)} · '
+                    '${_describe(selected.orderCount, selected.totalSales)}',
+          style: AppText.detail,
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: theme.colorScheme.primary),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: AppSpace.md),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final size = Size(constraints.maxWidth, 210);
+            return GestureDetector(
+              onTapDown: (details) =>
+                  _handleGesture(details.localPosition, size),
+              onHorizontalDragUpdate: (details) =>
+                  _handleGesture(details.localPosition, size),
+              child: CustomPaint(
+                size: size,
+                painter: _InteractiveTrendLinePainter(
+                  points: points,
+                  color: AppColors.primary,
+                  selectedIndex: _selectedIndex,
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(formatDate(points.first.date), style: AppText.detail),
+            if (points.length > 1)
+              Text(formatDate(points.last.date), style: AppText.detail),
+          ],
+        ),
+      ],
     );
   }
+
+  static String _describe(int orders, double sales) =>
+      '${formatCount('order', orders)} · ${formatMoney(sales)}';
 }
 
 class _InteractiveTrendLinePainter extends CustomPainter {
@@ -378,7 +231,11 @@ class _InteractiveTrendLinePainter extends CustomPainter {
       final isSelected = selectedIndex == i;
 
       if (isSelected) {
-        canvas.drawCircle(offset, 8, Paint()..color = color.withValues(alpha: 0.22));
+        canvas.drawCircle(
+          offset,
+          8,
+          Paint()..color = color.withValues(alpha: 0.22),
+        );
         canvas.drawCircle(offset, 5, Paint()..color = color);
         canvas.drawCircle(offset, 2.5, Paint()..color = Colors.white);
       } else {

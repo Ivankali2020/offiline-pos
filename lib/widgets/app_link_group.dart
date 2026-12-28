@@ -1,0 +1,90 @@
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_card.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+class AppLink {
+  const AppLink({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.trailing,
+    this.isDestructive = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  /// Replaces the arrow at the end of the row.
+  final Widget? trailing;
+  final bool isDestructive;
+}
+
+/// A titled card with one row per link.
+class AppLinkGroup extends StatelessWidget {
+  const AppLinkGroup({super.key, required this.title, required this.links});
+
+  final String title;
+  final List<AppLink> links;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: AppSpace.sm),
+          child: Text(title, style: AppText.detail),
+        ),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final (index, link) in links.indexed) ...[
+                if (index > 0) const Divider(indent: 48),
+                _buildRow(link),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRow(AppLink link) {
+    final color = link.isDestructive ? AppColors.danger : AppColors.text;
+
+    return InkWell(
+      onTap: link.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: 14,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              link.icon,
+              size: 20,
+              color: link.isDestructive ? AppColors.danger : AppColors.primary,
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                link.label,
+                style: AppText.body.copyWith(color: color),
+              ),
+            ),
+            link.trailing ??
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.muted,
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 import 'package:abpos/routes/app_routes.dart';
-import 'package:abpos/pages/dashboard/dashboard_page.dart';
+import 'package:abpos/pages/main_shell.dart';
 import 'package:abpos/pages/cart/cart_page.dart';
 import 'package:abpos/pages/cart/product_picker_page.dart';
 import 'package:abpos/pages/cart/sale_details_page.dart';
@@ -31,10 +31,10 @@ import 'package:abpos/pages/manage/printer_page.dart';
 import 'package:abpos/pages/dashboard/overview_page.dart';
 
 abstract class AppPages {
-  static const initial = AppRoutes.dashboard;
+  static const initial = AppRoutes.home;
 
   static final routes = [
-    GetPage(name: AppRoutes.dashboard, page: () => const DashboardPage()),
+    GetPage(name: AppRoutes.home, page: () => const MainShell()),
     GetPage(name: AppRoutes.productList, page: () => const ProductListPage()),
     GetPage(
       name: AppRoutes.productDetail,

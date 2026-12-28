@@ -1116,7 +1116,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
       return AppScaffold(
         title: pageTitle,
         appBar: CustomAppBar(title: pageTitle, subtitle: pageSubtitle),
-        includeDrawer: false,
         backgroundColor: const Color(0xFFF6F7FB),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -1124,7 +1123,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
     return AppScaffold(
       title: pageTitle,
       appBar: CustomAppBar(title: pageTitle, subtitle: pageSubtitle),
-      includeDrawer: false,
       backgroundColor: const Color(0xFFF6F7FB),
       bottomNavigationBar: AppBottomActionBar(
         actionLabel: _editingProduct == null ? 'save_product'.tr : 'save'.tr,

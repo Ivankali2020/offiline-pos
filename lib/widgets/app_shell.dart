@@ -25,10 +25,7 @@ class AppShell extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('en', 'US'),
-        Locale('my', 'MM'),
-      ],
+      supportedLocales: const [Locale('en', 'US'), Locale('my', 'MM')],
       theme: AppTheme.light(),
     );
   }

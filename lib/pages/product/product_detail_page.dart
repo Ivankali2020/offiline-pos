@@ -166,7 +166,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           title: _product.name,
           subtitle: 'product_details_subtitle'.tr,
         ),
-        includeDrawer: false,
         backgroundColor: const Color(0xFFF6F7FB),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -188,7 +187,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ),
         ],
       ),
-      includeDrawer: false,
       backgroundColor: const Color(0xFFF6F7FB),
       body: SingleChildScrollView(
         child: Padding(

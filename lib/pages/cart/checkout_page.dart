@@ -92,7 +92,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
     return AppScaffold(
       title: 'checkout'.tr,
-      includeDrawer: false,
       backgroundColor: pageBackground,
       appBar: CustomAppBar(
         title: 'checkout'.tr,

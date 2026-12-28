@@ -16,6 +16,12 @@ String currencySymbol() {
 /// `12,000 Ks`. Printed receipts format their own amounts.
 String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 
+/// `1 order` or `24 orders`. [noun] needs the keys `one_<noun>` and
+/// `n_<noun>` in the translations.
+String formatCount(String noun, int count) => count == 1
+    ? 'one_$noun'.tr
+    : 'n_$noun'.trParams({'n': formatNumber(count)});
+
 String formatDate(DateTime value) => DateFormat('dd MMM yyyy').format(value);
 
 /// Formats a `created_at` text from the database.

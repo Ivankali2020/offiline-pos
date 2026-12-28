@@ -64,7 +64,6 @@ class _ProductPickerPageState extends State<ProductPickerPage> {
 
     return AppScaffold(
       title: 'select_products'.tr,
-      includeDrawer: false,
       appBar: CustomAppBar(
         title: 'select_products'.tr,
         actions: [

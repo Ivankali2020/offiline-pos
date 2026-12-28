@@ -1,4 +1,5 @@
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_card.dart';
 import 'package:flutter/material.dart';
 
 /// Small coloured label for a status.
@@ -77,7 +78,7 @@ class AppStat extends StatelessWidget {
       children: [
         Text(
           label,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppText.detail,
         ),
@@ -87,6 +88,49 @@ class AppStat extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(value, style: AppText.title),
         ),
+      ],
+    );
+  }
+}
+
+/// Cards with one number each, two on a row. With an odd number of stats the
+/// first one gets a row of its own.
+class AppStatGrid extends StatelessWidget {
+  const AppStatGrid(this.stats, {super.key});
+
+  /// Label and value of each stat.
+  final Map<String, String> stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = [
+      for (final MapEntry(key: label, value: value) in stats.entries)
+        AppCard(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: AppStat(label: label, value: value),
+        ),
+    ];
+    final firstPair = cards.length.isOdd ? 1 : 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (firstPair == 1) cards.first,
+        for (var i = firstPair; i < cards.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.sm),
+            // Both cards get the height of the taller one.
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cards[i]),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(child: cards[i + 1]),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

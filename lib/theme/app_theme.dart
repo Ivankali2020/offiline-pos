@@ -41,11 +41,13 @@ abstract final class AppText {
   );
   static const body = TextStyle(
     fontSize: 15,
+    fontWeight: FontWeight.w400,
     height: 1.4,
     color: AppColors.text,
   );
   static const detail = TextStyle(
     fontSize: 13,
+    fontWeight: FontWeight.w400,
     height: 1.4,
     color: AppColors.muted,
   );

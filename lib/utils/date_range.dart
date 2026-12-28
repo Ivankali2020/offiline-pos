@@ -33,9 +33,7 @@ class DateRange {
         end: DateTime(now.year, now.month + 1, 0),
         preset: preset,
       ),
-      DateRangePreset.custom => const DateRange(
-        preset: DateRangePreset.custom,
-      ),
+      DateRangePreset.custom => const DateRange(preset: DateRangePreset.custom),
     };
   }
 
