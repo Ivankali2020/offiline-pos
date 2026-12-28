@@ -1,3 +1,4 @@
+import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class CustomDropdownField<T> extends StatelessWidget {
@@ -33,6 +34,7 @@ class CustomDropdownField<T> extends StatelessWidget {
       // Cuts long names instead of overflowing.
       isExpanded: true,
       hint: hint,
+      style: AppText.body,
       decoration: InputDecoration(
         labelText: isRequired ? '$label *' : label,
         floatingLabelBehavior: FloatingLabelBehavior.always,

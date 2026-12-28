@@ -1,23 +1,26 @@
 import 'dart:async';
 
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_sheet.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:abpos/widgets/form/form_action_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// Sheet for records that only have a name and a description.
+/// Sheet for records that only have a name and sometimes a description.
 class NameForm extends StatefulWidget {
   const NameForm({
     super.key,
     required this.name,
     required this.description,
     required this.onSave,
+    this.hasDescription = true,
   });
 
   final String name;
   final String description;
+  final bool hasDescription;
   final FutureOr<void> Function(String name, String description) onSave;
 
   static Future<void> show(
@@ -25,6 +28,7 @@ class NameForm extends StatefulWidget {
     required String title,
     String? name,
     String? description,
+    bool hasDescription = true,
     required FutureOr<void> Function(String name, String description) onSave,
   }) {
     return AppBottomSheet.show<void>(
@@ -33,6 +37,7 @@ class NameForm extends StatefulWidget {
       child: NameForm(
         name: name ?? '',
         description: description ?? '',
+        hasDescription: hasDescription,
         onSave: onSave,
       ),
     );
@@ -78,15 +83,14 @@ class _NameFormState extends State<NameForm> {
             controller: _name,
             label: 'name'.tr,
             isRequired: true,
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'required_field'.tr
-                : null,
+            validator: requiredText,
           ),
-          CustomTextField(
-            controller: _description,
-            label: 'description'.tr,
-            maxLines: 3,
-          ),
+          if (widget.hasDescription)
+            CustomTextField(
+              controller: _description,
+              label: 'description'.tr,
+              maxLines: 3,
+            ),
           FormActionButtons(onConfirm: _save, isLoading: _isSaving),
         ],
       ),

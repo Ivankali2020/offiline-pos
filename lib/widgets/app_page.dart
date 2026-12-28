@@ -148,11 +148,11 @@ class AppSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      parts.join(' · '),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppText.detail,
+    // Amounts must never be cut off, so a long line shrinks instead.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(parts.join(' · '), maxLines: 1, style: AppText.detail),
     );
   }
 }

@@ -1,4 +1,7 @@
 class Expense {
+  /// The values of [transactionType]. Each is also the key of its text.
+  static const types = ['expense', 'capital', 'drawing'];
+
   final int? id;
   final int categoryId;
   final double amount;
