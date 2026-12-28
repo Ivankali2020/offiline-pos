@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+AB POS (`abpos`) is an offline-first point-of-sale app built with Flutter. All data lives in an on-device SQLite file. The only network uses are the GitHub update check and TCP receipt printers. Android is the shipping target.
+
+## Commands
+
+```bash
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+flutter test test/repositories/product_repository_test.dart                                          # one file
+flutter test test/repositories/product_repository_test.dart --plain-name 'insert and find product'   # one test
+flutter build apk --release --split-per-abi
+dart run flutter_launcher_icons        # after changing assets/images/logo.png
+```
+
+Android builds need Java 21. Release builds are signed from `android/key.properties` and `android/keystore/release.jks`, both git-ignored; CI recreates them from secrets.
+
+**Every push to `main` ships a release.** `.github/workflows/release.yml` builds the APKs and publishes GitHub Release `v1.0.<run_number>`, which installed apps then offer as an update. The version comes from the run number, not from `pubspec.yaml`. The workflow does not run analyze or tests.
+
+## Architecture
+
+The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `DBProvider.instance` (sqflite). Models are immutable classes with hand-written `fromMap`/`toMap`; there is no code generation. They have no `copyWith`, so an update rebuilds the whole object, and a new field must be added at each place that does so.
+
+### Startup and state
+
+`main()` awaits `AppBindings.initServices()`, which opens the database and registers most controllers with `permanent: true`. Pages use `Get.find`. The exceptions are `OrderReturnController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
+
+Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand (`OrderProductController` is currently missing).
+
+Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. The navigation drawer is in `widgets/app_scaffold.dart`.
+
+### Database
+
+- **Migrations:** there is no `onUpgrade`, and bumping `version` does nothing for existing installs. To add a column, update `pos_schema.dart` and also add an idempotent `ALTER TABLE` in an `_ensure…` method called from `DBProvider._openDatabaseAtPath`. That path also runs on restored backups, so older backups get upgraded too.
+- **New tables:** add the script to `createScripts` in `_onCreate`, and create it for existing installs with `CREATE TABLE IF NOT EXISTS`, as `_ensureLogTables` does. Adding it to `_requiredBackupTables` makes restore reject backups made before the table existed.
+- **Demo data:** `initDB()` defaults to `includeDevData: true`, so a fresh install, including a release build, is filled with the demo pharmacy data. Only the "reset all data" action creates a database without it.
+- **Seed files are huge:** `db_seed_orders.dart` (120k lines), `db_seed.dart` and `db_products.dart`. Do not read them whole, and exclude them from searches.
+- **Spelling:** the expense tables and columns are really named `expanses`, `expanse_categories` and `expanse_category_id`. Dart code uses `expense`.
+- **Dates** are text. Seed rows use `yyyy-MM-dd HH:mm:ss` and the app writes ISO 8601 with a `T`, so compare days with `substr(created_at, 1, 10)`.
+- **Single seller:** `seller_id` is hard-coded to 1 throughout.
+
+### Money and stock rules
+
+These are spread over several repositories and must stay consistent:
+
+- `order_products.profit` is the **line total**, `(price - original_buy_price) * quantity`. Sum it directly; do not multiply by quantity again.
+- `OrderRepository.saveOrderWithProducts` writes the order and reduces stock in one transaction, clamped at 0. It changes the variant row if `variant_id` is set, otherwise the product row.
+- `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. Like sales and returns, it changes the variant row if `variant_id` is set, otherwise the product row.
+- Returns rewrite the original sale: `OrderReturnRepository` lowers `orders.total_price` and the line's `quantity` and `profit`. Orders therefore already show amounts net of returns. `deleteOrderReturn` must reverse each of those changes.
+- Products with variants are saved with price and stock of 0 on the product row; the real values are in `variants`. Read stock through `ProductController.availableStock` or `stockForLine`, not `product.stockQuantity`. Both pickers ask for the variant with `VariantPickerSheet`.
+- Edit variants with `VariantRepository.syncForProduct`, which keeps their ids. Orders and purchases reference those ids, so a variant with history cannot be deleted (`VariantInUseException`).
+- `expanses.transaction_type` is `expense`, `capital` or `drawing`, and dashboard totals treat them differently.
+
+### Printing
+
+Receipts are printed as images, not ESC/POS text. `ThermalReceiptWidget` is captured with the `screenshot` package, converted to ESC/POS bytes by `compileReceiptPayload` in `services/receipt_printer_utils.dart`, and sent over a TCP socket (default port 9100). The socket code is repeated in the order detail, purchase detail and printer pages.
+
+### In-app updates
+
+`UpdateService` reads this repo's GitHub releases and compares versions with the installed one. It downloads the first `.apk` asset it finds, without checking the device ABI, although CI publishes one APK per ABI.
+
+## UI conventions
+
+- All user-facing text goes through `'key'.tr`. Add each key to both `en_US` and `my_MM` in `lib/data/translations.dart`; the two maps currently have identical keys. The default locale is Burmese (`my_MM`).
+- Reuse `AppScaffold`, `AppBottomSheet.show` (filters), `CustomFormSheet` (create/edit forms) and the fields in `widgets/form/`.
+
+## Tests
+
+Tests run on in-memory or temp-file SQLite through `sqflite_common_ffi`, injected with `DBProvider.instance.setTestDatabase(db)`. That call skips the `_ensure…` migrations, so the test schema must already be complete. Build it from the constants in `pos_schema.dart`.
+
+Some existing tests use their own copied `CREATE TABLE` statements, which are out of date: `product_repository_test.dart` lacks `products.expired_date`, and the dashboard expense test in `scratch_db_test.dart` lacks `expanses.transaction_type` and expects per-unit profit.
+
+## Agent skills
+
+`.agents/skills/` holds Dart and Flutter how-to guides from `dart-lang/skills` and `flutter/agent-plugins`, pinned by `skills-lock.json`. They are generic; where they conflict with this file (routing, architecture, serialization), follow the existing code.
