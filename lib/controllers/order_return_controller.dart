@@ -2,6 +2,7 @@ import 'package:abpos/data/repositories/order_return_repository.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
+import 'package:abpos/models/refund_terms.dart';
 import 'package:abpos/services/app_refresh_service.dart';
 import 'package:abpos/utils/date_range.dart';
 import 'package:get/get.dart';
@@ -45,6 +46,9 @@ class OrderReturnController extends GetxController {
 
   Future<OrderReturn?> getReturnDetail(int id) =>
       _repository.getOrderReturn(id);
+
+  Future<RefundTerms> getRefundTerms(int orderId) =>
+      _repository.findRefundTerms(orderId);
 
   /// Takes the return back: the order gets its amounts again, and restocked
   /// products leave the stock.

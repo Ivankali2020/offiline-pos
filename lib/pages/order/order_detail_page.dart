@@ -126,7 +126,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     OutlinedButton.icon(
                       onPressed: () => Get.toNamed(
                         AppRoutes.orderReturnCreate,
-                        arguments: {'order': widget.order, 'products': items},
+                        arguments: widget.order,
                       ),
                       icon: const Icon(Icons.assignment_return_rounded),
                       label: Text('create_return'.tr),

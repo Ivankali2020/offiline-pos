@@ -1,12 +1,15 @@
+import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/order_return_controller.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/models/order_return_product.dart';
+import 'package:abpos/models/refund_terms.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_details.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -16,8 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// A return of some products of one order. Opened with
-/// `{'order': Order, 'products': List<OrderProduct>}`.
+/// A return of some products of the order passed as the route argument.
 class OrderReturnFormPage extends StatefulWidget {
   const OrderReturnFormPage({super.key});
 
@@ -27,26 +29,38 @@ class OrderReturnFormPage extends StatefulWidget {
 
 class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
   final _controller = Get.put(OrderReturnController());
-  late final Order _order;
-  late final List<_ReturnLine> _lines;
+  final _order = Get.arguments as Order;
+  final _lines = <_ReturnLine>[];
+  late final RefundTerms _terms;
+  bool _isLoading = true;
   bool _isSaving = false;
 
-  double get _refund => _lines.fold(0.0, (sum, line) => sum + line.refund);
   int get _quantity => _lines.fold(0, (sum, line) => sum + line.quantity);
+  double get _price => _lines.fold(0.0, (sum, line) => sum + line.price);
+  double get _refund => _price * _terms.shareOf(_price);
 
   @override
   void initState() {
     super.initState();
-    final {
-      'order': order as Order,
-      'products': products as List<OrderProduct>,
-    } = Get.arguments as Map<String, dynamic>;
-    _order = order;
-    _lines = [
-      for (final product in products)
-        // The others came back earlier.
-        if (product.quantity > 0) _ReturnLine(product),
-    ];
+    _load();
+  }
+
+  /// The order may have had a return since the page before this one opened, so
+  /// this reads it again.
+  Future<void> _load() async {
+    final id = _order.id!;
+    final products = await Get.find<OrderController>().getOrderProducts(id);
+    final terms = await _controller.getRefundTerms(id);
+    if (!mounted) return;
+    setState(() {
+      _terms = terms;
+      _lines.addAll([
+        for (final product in products)
+          // The others came back earlier.
+          if (product.quantity > 0) _ReturnLine(product),
+      ]);
+      _isLoading = false;
+    });
   }
 
   @override
@@ -73,8 +87,6 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
               orderReturnId: 0,
               orderProductId: line.product.id!,
               quantity: line.quantity,
-              unitRefundAmount: line.product.price,
-              totalRefundAmount: line.refund,
               isRestocked: line.isRestocked,
               individualReason: textOrNull(line.reason.text),
             ),
@@ -107,31 +119,56 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
               actionLabel: 'confirm_return'.tr,
               onPressed: _quantity == 0 || _isSaving ? null : _save,
             ),
-      body: _lines.isEmpty
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _lines.isEmpty
           ? AppEmptyState(
               icon: LucideIcons.undo2,
               message: 'nothing_to_return'.tr,
             )
           : SingleChildScrollView(
               padding: const EdgeInsets.all(AppSpace.lg),
-              child: AppSection(
-                title: 'items'.tr,
-                trailing: AppSmallButton(
-                  icon: LucideIcons.undo2,
-                  label: 'return_all'.tr,
-                  onPressed: _returnAll,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (index, line) in _lines.indexed) ...[
-                      if (index > 0) const Divider(height: AppSpace.lg * 2),
-                      _buildLine(line),
-                    ],
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.md,
+                children: [
+                  _buildItems(),
+                  // Tells why the refund is lower than the prices.
+                  if (_price - _refund >= 1) _buildDiscount(),
+                ],
               ),
             ),
+    );
+  }
+
+  Widget _buildItems() {
+    return AppSection(
+      title: 'items'.tr,
+      trailing: AppSmallButton(
+        icon: LucideIcons.undo2,
+        label: 'return_all'.tr,
+        onPressed: _returnAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, line) in _lines.indexed) ...[
+            if (index > 0) const Divider(height: AppSpace.lg * 2),
+            _buildLine(line),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDiscount() {
+    return AppSection(
+      title: 'total_refund'.tr,
+      child: AppDetails({
+        'subtotal'.tr: formatMoney(_price),
+        'discount'.tr: formatMoney(_refund - _price),
+        'total_refund'.tr: formatMoney(_refund),
+      }),
     );
   }
 
@@ -188,5 +225,5 @@ class _ReturnLine {
   int quantity = 0;
   bool isRestocked = true;
 
-  double get refund => product.price * quantity;
+  double get price => product.price * quantity;
 }

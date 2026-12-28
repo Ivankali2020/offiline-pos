@@ -38,6 +38,23 @@ class OrderReturnProduct {
     this.variantName,
   });
 
+  /// The same product with what is refunded for one piece.
+  OrderReturnProduct withRefund(double unitRefundAmount) => OrderReturnProduct(
+    id: id,
+    orderReturnId: orderReturnId,
+    orderProductId: orderProductId,
+    quantity: quantity,
+    individualReason: individualReason,
+    conditionNotes: conditionNotes,
+    unitRefundAmount: unitRefundAmount,
+    totalRefundAmount: unitRefundAmount * quantity,
+    isRestocked: isRestocked,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    productName: productName,
+    variantName: variantName,
+  );
+
   Map<String, dynamic> toMap() {
     return {
       if (id != null) 'id': id,

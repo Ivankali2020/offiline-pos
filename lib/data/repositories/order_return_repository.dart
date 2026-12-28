@@ -1,6 +1,8 @@
 import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
+import 'package:abpos/models/refund_terms.dart';
+import 'package:sqflite/sqflite.dart';
 
 class OrderReturnRepository {
   /// Returns with what is known from their order and their products.
@@ -48,13 +50,93 @@ class OrderReturnRepository {
     return OrderReturn.fromMap(results.first, returnProducts: returnProducts);
   }
 
-  Future<OrderReturn> createOrderReturn(OrderReturn orderReturn, List<OrderReturnProduct> returnProducts) async {
+  Future<RefundTerms> findRefundTerms(int orderId) async =>
+      _findRefundTerms(await DBProvider.instance.database, orderId);
+
+  static Future<RefundTerms> _findRefundTerms(
+    DatabaseExecutor db,
+    int orderId,
+  ) async {
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        sub_total, delivery_fees, tax_price, total_price,
+        (SELECT IFNULL(SUM(total_refund_amount), 0)
+         FROM order_returns WHERE order_id = orders.id) AS refunded
+      FROM orders
+      WHERE id = ?
+      ''',
+      [orderId],
+    );
+    double amount(String column) => (rows.single[column] as num).toDouble();
+
+    return RefundTerms.of(
+      subTotal: amount('sub_total'),
+      deliveryFees: amount('delivery_fees'),
+      taxPrice: amount('tax_price'),
+      totalPrice: amount('total_price'),
+      refunded: amount('refunded'),
+    );
+  }
+
+  /// Sets the refund of each product from what the order says now. Fails when
+  /// more would come back than the customer still has.
+  static Future<List<OrderReturnProduct>> _setRefunds(
+    DatabaseExecutor db,
+    int orderId,
+    List<OrderReturnProduct> products,
+  ) async {
+    final rows = await db.query(
+      'order_products',
+      columns: ['id', 'price', 'quantity'],
+      where: 'order_id = ?',
+      whereArgs: [orderId],
+    );
+    final prices = {
+      for (final row in rows) row['id'] as int: (row['price'] as num).toDouble(),
+    };
+    final quantities = {
+      for (final row in rows) row['id'] as int: row['quantity'] as int,
+    };
+
+    var fullPrice = 0.0;
+    for (final product in products) {
+      final id = product.orderProductId;
+      final left = (quantities[id] ?? 0) - product.quantity;
+      if (left < 0) {
+        throw StateError('Order product $id has too few pieces to return');
+      }
+      quantities[id] = left;
+      fullPrice += prices[id]! * product.quantity;
+    }
+
+    final terms = await _findRefundTerms(db, orderId);
+    final share = terms.shareOf(fullPrice);
+    return [
+      for (final product in products)
+        product.withRefund(prices[product.orderProductId]! * share),
+    ];
+  }
+
+  /// Saves a return. The refunds are worked out here, so those of [products]
+  /// are ignored.
+  Future<OrderReturn> createOrderReturn(
+    OrderReturn orderReturn,
+    List<OrderReturnProduct> products,
+  ) async {
     final db = await DBProvider.instance.database;
     return await db.transaction((txn) async {
       final now = DateTime.now().toIso8601String();
-      
-      double totalRefund = returnProducts.fold(0.0, (sum, item) => sum + item.totalRefundAmount);
-      
+      final returnProducts = await _setRefunds(
+        txn,
+        orderReturn.orderId,
+        products,
+      );
+      final totalRefund = returnProducts.fold(
+        0.0,
+        (sum, item) => sum + item.totalRefundAmount,
+      );
+
       final existing = await txn.query('order_returns', where: 'invoice_number = ?', whereArgs: [orderReturn.invoiceNumber]);
       String finalInvoiceNumber = orderReturn.invoiceNumber;
       if (existing.isNotEmpty) {

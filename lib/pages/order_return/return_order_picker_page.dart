@@ -38,14 +38,9 @@ class _ReturnOrderPickerPageState extends State<ReturnOrderPickerPage> {
     }).toList();
   }
 
-  Future<void> _select(Order order) async {
-    final products = await _controller.getOrderProducts(order.id!);
-    // Saving the return goes back to the list of returns.
-    Get.offNamed(
-      AppRoutes.orderReturnCreate,
-      arguments: {'order': order, 'products': products},
-    );
-  }
+  /// Saving the return goes back to the list of returns.
+  void _select(Order order) =>
+      Get.offNamed(AppRoutes.orderReturnCreate, arguments: order);
 
   @override
   Widget build(BuildContext context) {

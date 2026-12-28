@@ -71,13 +71,6 @@ class OrderCard extends StatelessWidget {
 
   void _openReceipt() => Get.to(() => OrderDetailPage(order: order));
 
-  Future<void> _createReturn() async {
-    final id = order.id;
-    if (id == null) return;
-    final products = await Get.find<OrderController>().getOrderProducts(id);
-    Get.toNamed(
-      AppRoutes.orderReturnCreate,
-      arguments: {'order': order, 'products': products},
-    );
-  }
+  void _createReturn() =>
+      Get.toNamed(AppRoutes.orderReturnCreate, arguments: order);
 }
