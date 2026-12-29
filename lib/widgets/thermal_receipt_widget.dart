@@ -50,7 +50,6 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.receiptFooter,
     required this.receiptPhone,
     required this.receiptAddress,
-    required this.currencyCode,
     required this.invoiceNumber,
     required this.status,
     required this.customerName,
@@ -59,6 +58,7 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.dateFormatted,
     required this.items,
     required this.subTotal,
+    this.discount,
     required this.deliveryFees,
     required this.taxLabel,
     required this.taxPrice,
@@ -74,6 +74,7 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.labelItems,
     required this.labelNoItems,
     required this.labelSubtotal,
+    this.labelDiscount = '',
     required this.labelDelivery,
     required this.labelTotal,
     required this.labelPaid,
@@ -89,7 +90,6 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String receiptFooter;
   final String receiptPhone;
   final String receiptAddress;
-  final String currencyCode;
   final String invoiceNumber;
   final String status;
   final String customerName;
@@ -98,6 +98,9 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String dateFormatted;
   final List<ReceiptItem> items;
   final String subTotal;
+
+  /// Null leaves the line out.
+  final String? discount;
   final String deliveryFees;
   final String taxLabel;
 
@@ -116,6 +119,7 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String labelItems;
   final String labelNoItems;
   final String labelSubtotal;
+  final String labelDiscount;
   final String labelDelivery;
   final String labelTotal;
   final String labelPaid;
@@ -196,7 +200,7 @@ class ThermalReceiptWidget extends StatelessWidget {
   Widget _summaryRow(String label, String value, {bool emphasis = false}) {
     final ts = emphasis ? _totalLabel : _base;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 1),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           // On small paper a long label gives way to the amount.
@@ -264,19 +268,15 @@ class ThermalReceiptWidget extends StatelessWidget {
 
             // ── Totals ──
             _divider(),
-            _summaryRow(labelSubtotal, '$currencyCode $subTotal'),
-            _summaryRow(labelDelivery, '$currencyCode $deliveryFees'),
-            if (taxPrice != null)
-              _summaryRow(taxLabel, '$currencyCode $taxPrice'),
-            const SizedBox(height: 2),
-            _summaryRow(
-              labelTotal,
-              '$currencyCode $totalPrice',
-              emphasis: true,
-            ),
-            const SizedBox(height: 2),
-            _summaryRow(labelPaid, '$currencyCode $givenAmount'),
-            _summaryRow(labelChange, '$currencyCode $changeAmount'),
+            _summaryRow(labelSubtotal, subTotal),
+            if (discount != null) _summaryRow(labelDiscount, discount!),
+            _summaryRow(labelDelivery, deliveryFees),
+            if (taxPrice != null) _summaryRow(taxLabel, taxPrice!),
+            const SizedBox(height: 8),
+            _summaryRow(labelTotal, totalPrice, emphasis: true),
+            const SizedBox(height: 8),
+            _summaryRow(labelPaid, givenAmount),
+            _summaryRow(labelChange, changeAmount),
             _summaryRow(labelPaidBy, paymentName),
 
             // ── Note (optional) ──
@@ -339,7 +339,7 @@ class ThermalReceiptWidget extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text('$currencyCode ${_fmt(item.lineTotal)}', style: _itemName),
+              Text(_fmt(item.lineTotal), style: _itemName),
             ],
           ),
 

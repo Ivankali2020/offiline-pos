@@ -123,6 +123,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _buildReceiptCard(List<OrderProduct> items) {
     final order = widget.order;
+    final discount = orderDiscount(order, items);
 
     return ReceiptCard(
       title: 'thermal_sales_receipt'.tr,
@@ -150,6 +151,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       ],
       partialTotals: [
         ReceiptTotal.money('subtotal'.tr, order.subTotal),
+        if (discount != 0) ReceiptTotal.money('discount'.tr, -discount),
         ReceiptTotal.money('delivery_fee'.tr, order.deliveryFees),
         if (order.taxPrice != 0)
           ReceiptTotal.money(formatTaxLabel(order.tax), order.taxPrice),

@@ -10,7 +10,7 @@ class ReceiptTotal {
   const ReceiptTotal(this.label, this.value, {this.color});
 
   ReceiptTotal.money(this.label, double amount, {this.color})
-    : value = _money(amount);
+    : value = formatNumber(amount);
 
   final String label;
   final String value;
@@ -153,13 +153,13 @@ class ReceiptCard extends StatelessWidget {
           const PerforatedDivider(),
           const SizedBox(height: 12),
           for (final total in partialTotals) _TotalRow(total, style: base),
-          if (partialTotals.isNotEmpty) const SizedBox(height: 8),
+          if (partialTotals.isNotEmpty) const Divider(height: 20),
           _TotalRow(
             ReceiptTotal.money('total_caps'.tr, total),
             style: base,
             isEmphasis: true,
           ),
-          const SizedBox(height: 10),
+          const Divider(height: 20),
           for (final payment in payments) _TotalRow(payment, style: base),
           if (note.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -200,12 +200,6 @@ class ReceiptCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Amounts on a receipt have the currency code of the settings in front.
-String _money(double amount) {
-  final settings = Get.find<SettingsController>().settings.value;
-  return '${textOr(settings?.currencyCode, 'MMK')} ${formatNumber(amount)}';
 }
 
 class _FactRow extends StatelessWidget {
@@ -275,7 +269,7 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
               Text(
-                _money(item.lineTotal),
+                formatNumber(item.lineTotal),
                 style: textTheme.bodyMedium?.copyWith(
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w800,
@@ -300,15 +294,25 @@ class _TotalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = this.style?.copyWith(
-      fontWeight: isEmphasis ? FontWeight.w900 : FontWeight.w600,
+      fontSize: isEmphasis ? 18 : null,
+      fontWeight: isEmphasis ? FontWeight.w900 : null,
     );
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(total.label, style: style),
-        Text(total.value, style: style?.copyWith(color: total.color)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(total.label, style: style)),
+          const SizedBox(width: 12),
+          Text(
+            total.value,
+            style: style?.copyWith(
+              color: total.color,
+              fontWeight: isEmphasis ? null : FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

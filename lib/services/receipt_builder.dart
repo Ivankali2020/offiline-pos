@@ -9,9 +9,27 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/thermal_receipt_widget.dart';
 import 'package:get/get.dart';
 
+/// What was taken off the products of [order]. The order stores only its total,
+/// which refunds lower too, so those of the [items] are added back.
+double orderDiscount(Order order, List<OrderProduct> items) {
+  final refunded = items.fold<double>(
+    0,
+    (sum, item) => sum + item.totalRefundedAmount,
+  );
+  final discount =
+      order.subTotal +
+      order.deliveryFees +
+      order.taxPrice -
+      order.totalPrice -
+      refunded;
+  // Less than 1 is only from rounding.
+  return discount < 1 ? 0 : discount;
+}
+
 /// The printed receipt of a sale.
 ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
   final settings = Get.find<SettingsController>().settings.value;
+  final discount = orderDiscount(order, items);
 
   return ThermalReceiptWidget(
     paper: settings?.paper ?? ReceiptPaper.mm80,
@@ -20,7 +38,6 @@ ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
     receiptFooter: textOr(settings?.receiptFooter, 'please_come_again'.tr),
     receiptPhone: textOr(settings?.receiptPhone, ''),
     receiptAddress: textOr(settings?.receiptAddress, ''),
-    currencyCode: textOr(settings?.currencyCode, 'MMK'),
     invoiceNumber: order.invoiceNumber,
     status: order.status.toUpperCase(),
     customerName: textOr(order.customerName, 'walk_in_customer'.tr),
@@ -45,6 +62,7 @@ ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
         ),
     ],
     subTotal: formatNumber(order.subTotal),
+    discount: discount == 0 ? null : formatNumber(-discount),
     deliveryFees: formatNumber(order.deliveryFees),
     taxLabel: formatTaxLabel(order.tax),
     taxPrice: order.taxPrice == 0 ? null : formatNumber(order.taxPrice),
@@ -59,6 +77,7 @@ ThermalReceiptWidget buildOrderReceipt(Order order, List<OrderProduct> items) {
     labelItems: 'receipt_label_items'.tr,
     labelNoItems: 'receipt_label_no_items'.tr,
     labelSubtotal: 'receipt_label_subtotal'.tr,
+    labelDiscount: 'discount'.tr,
     labelDelivery: 'receipt_label_delivery'.tr,
     labelTotal: 'receipt_label_total'.tr,
     labelPaid: 'receipt_label_paid'.tr,
@@ -91,7 +110,6 @@ ThermalReceiptWidget buildPurchaseReceipt(
     ),
     receiptPhone: textOr(settings?.receiptPhone, ''),
     receiptAddress: textOr(settings?.receiptAddress, ''),
-    currencyCode: textOr(settings?.currencyCode, 'MMK'),
     invoiceNumber: purchase.invoiceNumber,
     status: purchase.status.toUpperCase(),
     customerName: '',
