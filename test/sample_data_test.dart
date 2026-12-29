@@ -4,7 +4,8 @@ import 'package:abpos/data/repositories/dashboard_repository.dart';
 import 'package:abpos/data/sample/sample_data_service.dart';
 import 'package:abpos/data/sample/sample_shops.dart';
 import 'package:abpos/data/translations.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:abpos/utils/formatters.dart';
+import 'package:flutter/material.dart' show DateUtils, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -14,6 +15,9 @@ void main() {
   Get.addTranslations(AppTranslations().keys);
 
   final service = SampleDataService();
+  // Not a fixed day, because expired batches cannot be sold.
+  final today = DateUtils.dateOnly(DateTime.now());
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
   late Database db;
 
   Future<List<Map<String, Object?>>> query(String sql) => db.rawQuery(sql);
@@ -29,14 +33,19 @@ void main() {
         singleInstance: false,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
-          for (final script in createTables) {
+          for (final script in [...createTables, ...createIndexes]) {
             await db.execute(script);
           }
         },
       ),
     );
     await db.insert('sellers', {'id': 1, 'name': 'My Store'});
-    await db.insert('payments', {'id': 1, 'name': 'Cash', 'is_published': 1});
+    await db.insert('payments', {
+      'name': 'Cash',
+      'is_published': 1,
+      'is_cash': 1,
+    });
+    await db.insert('settings', {'store_name': 'My Store'});
     await db.insert('units', {'name': 'Tablet'});
     await DBProvider.instance.setTestDatabase(db);
   });
@@ -45,7 +54,7 @@ void main() {
 
   for (final shop in SampleShop.all) {
     test('${shop.name} is complete and its numbers add up', () async {
-      final now = DateTime(2026, 3, 20, 14, 30);
+      final now = today.add(const Duration(hours: 14, minutes: 30));
       expect(await service.isShopEmpty(), isTrue);
       await service.create(shop, now: now);
       expect(await service.isShopEmpty(), isFalse);
@@ -60,6 +69,8 @@ void main() {
         'suppliers': 2,
         'payments': 3,
         'payment_accounts': 2,
+        'cash_registers': 1,
+        'register_movements': 2,
       };
       for (final MapEntry(key: table, value: count) in counts.entries) {
         expect(
@@ -135,6 +146,56 @@ void main() {
         );
       }
 
+      // The movements tell the same story, in the order of time.
+      expect(
+        await query('''
+          SELECT product_id, variant_id FROM stock_movements m
+          GROUP BY product_id, variant_id
+          HAVING SUM(quantity) != IFNULL(
+            (SELECT stock_quantity FROM variants WHERE id = m.variant_id),
+            (SELECT stock_quantity FROM products WHERE id = m.product_id))'''),
+        isEmpty,
+      );
+      expect(
+        await query('''
+          SELECT a.id FROM stock_movements a
+          JOIN stock_movements b ON b.id > a.id AND b.created_at < a.created_at
+          WHERE a.type != 'return' AND b.type != 'return' '''),
+        isEmpty,
+      );
+
+      // Only the pharmacy uses batches, and the next sale of its first product
+      // can use two of them.
+      final batches = await query('''
+        SELECT product_id, quantity_left, sell_price, expired_date, (
+          SELECT selling_price FROM product_batch_units
+          WHERE batch_id = b.id ORDER BY unit_id LIMIT 1) AS strip
+        FROM product_batches b WHERE quantity_left > 0
+        ORDER BY product_id, expired_date''');
+      if (shop == SampleShop.all.first) {
+        final first = batches.where((row) => row['product_id'] == 1).toList();
+        expect(first.map((row) => row['strip']), [1300, 1500]);
+        expect(first.map((row) => row['quantity_left']), [27, 200]);
+      } else {
+        expect(batches, isEmpty);
+      }
+      expect(
+        await number('SELECT batch_stock_enabled FROM settings'),
+        shop == SampleShop.all.first ? 1 : 0,
+      );
+
+      // Yesterday 200 were missing. The register itself is off.
+      final register = (await query('SELECT * FROM cash_registers')).single;
+      expect(register['opened_at'], startsWith(formatDateInput(yesterday)));
+      expect(register['closed_at'], startsWith(formatDateInput(yesterday)));
+      expect(
+        (register['counted_amount']! as num) -
+            (register['expected_amount']! as num),
+        -200,
+      );
+      expect(register['counted_amount'], greaterThan(10000));
+      expect(await number('SELECT cash_register_enabled FROM settings'), 0);
+
       // Orders: what is left of the total, and the profit of each line.
       expect(
         await query('''
@@ -179,7 +240,7 @@ void main() {
 
       final dates = await query('''
         SELECT MIN(created_at) AS first, MAX(created_at) AS last,
-          SUM(substr(created_at, 1, 10) = '2026-03-20') AS today
+          SUM(substr(created_at, 1, 10) = '${formatDateInput(today)}') AS today
         FROM orders''');
       expect(dates.single['today'], 2);
       expect(
@@ -200,11 +261,11 @@ void main() {
     Get.locale = const Locale('my', 'MM');
     await service.create(
       SampleShop.all.first,
-      now: DateTime(2026, 3, 20, 0, 1),
+      now: today.add(const Duration(minutes: 1)),
     );
     expect(
       await number(
-        "SELECT COUNT(*) FROM orders WHERE created_at LIKE '2026-03-20%'",
+        "SELECT COUNT(*) FROM orders WHERE created_at LIKE '${formatDateInput(today)}%'",
       ),
       2,
     );

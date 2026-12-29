@@ -6,6 +6,15 @@ typedef SampleVariant = ({
   double sellPrice,
 });
 
+/// [quantity] and the prices count the unit [option] of the product, the first
+/// one being the base unit.
+typedef SampleBatch = ({
+  int option,
+  int quantity,
+  double buyPrice,
+  double sellPrice,
+});
+
 /// A product of a sample shop. Names are translation keys, or words that are
 /// the same in every language.
 class SampleProduct {
@@ -46,76 +55,85 @@ class SampleProduct {
 /// nothing is left and the one before it until the stock is low, so these two
 /// have a small stock and neither units nor variants.
 class SampleShop {
-  const SampleShop(this.name, this.products);
+  const SampleShop(this.name, this.products, {this.newBatch});
 
   final String name;
   final List<SampleProduct> products;
 
+  /// What the first purchase brings of the first product, at other prices than
+  /// the stock before it. A shop with it uses batches.
+  final SampleBatch? newBatch;
+
   static const all = [
-    SampleShop('guide_pharmacy', [
-      SampleProduct(
-        'Biogesic 500 mg',
-        category: 'catalog_guide_painkillers',
-        brand: 'Unilab',
-        stock: 600,
-        buyPrice: 100,
-        sellPrice: 150,
-        baseUnit: 'Tablet',
-        units: [
-          (name: 'Strip', size: 10, price: 1300),
-          (name: 'Box', size: 100, price: 12000),
-        ],
-        attributes: {'guide_strength': '500 mg'},
-        expiresInDays: 400,
-      ),
-      SampleProduct(
-        'Decolgen',
-        category: 'catalog_guide_cold',
-        brand: 'Unilab',
-        stock: 200,
-        buyPrice: 120,
-        sellPrice: 200,
-        baseUnit: 'Tablet',
-        units: [(name: 'Strip', size: 10, price: 1800)],
-        expiresInDays: 300,
-      ),
-      SampleProduct(
-        'Panadol 500 mg',
-        category: 'catalog_guide_painkillers',
-        brand: 'Haleon',
-        stock: 150,
-        buyPrice: 180,
-        sellPrice: 300,
-        baseUnit: 'Tablet',
-        units: [(name: 'Strip', size: 10, price: 2700)],
-        attributes: {'guide_strength': '500 mg'},
-        expiresInDays: 500,
-      ),
-      SampleProduct(
-        'guide_syrup',
-        category: 'catalog_guide_cold',
-        stock: 24,
-        buyPrice: 2500,
-        sellPrice: 3500,
-        attributes: {'guide_size': '60 ml'},
-        expiresInDays: 20,
-      ),
-      SampleProduct(
-        'sample_vitamin_c',
-        category: 'sample_vitamins',
-        stock: 5,
-        buyPrice: 8000,
-        sellPrice: 12000,
-        expiresInDays: 250,
-      ),
-      SampleProduct(
-        'sample_bandage',
-        category: 'sample_first_aid',
-        stock: 4,
-        buyPrice: 1000,
-        sellPrice: 1500,
-      ),
-    ]),
+    SampleShop(
+      'guide_pharmacy',
+      [
+        SampleProduct(
+          'Biogesic 500 mg',
+          category: 'catalog_guide_painkillers',
+          brand: 'Unilab',
+          // A few strips are left of it, so that a sale can use two batches.
+          stock: 160,
+          buyPrice: 100,
+          sellPrice: 150,
+          baseUnit: 'Tablet',
+          units: [
+            (name: 'Strip', size: 10, price: 1300),
+            (name: 'Box', size: 100, price: 12000),
+          ],
+          attributes: {'guide_strength': '500 mg'},
+          expiresInDays: 400,
+        ),
+        SampleProduct(
+          'Decolgen',
+          category: 'catalog_guide_cold',
+          brand: 'Unilab',
+          stock: 200,
+          buyPrice: 120,
+          sellPrice: 200,
+          baseUnit: 'Tablet',
+          units: [(name: 'Strip', size: 10, price: 1800)],
+          expiresInDays: 300,
+        ),
+        SampleProduct(
+          'Panadol 500 mg',
+          category: 'catalog_guide_painkillers',
+          brand: 'Haleon',
+          stock: 150,
+          buyPrice: 180,
+          sellPrice: 300,
+          baseUnit: 'Tablet',
+          units: [(name: 'Strip', size: 10, price: 2700)],
+          attributes: {'guide_strength': '500 mg'},
+          expiresInDays: 500,
+        ),
+        SampleProduct(
+          'guide_syrup',
+          category: 'catalog_guide_cold',
+          stock: 24,
+          buyPrice: 2500,
+          sellPrice: 3500,
+          attributes: {'guide_size': '60 ml'},
+          expiresInDays: 20,
+        ),
+        SampleProduct(
+          'sample_vitamin_c',
+          category: 'sample_vitamins',
+          stock: 5,
+          buyPrice: 8000,
+          sellPrice: 12000,
+          expiresInDays: 250,
+        ),
+        SampleProduct(
+          'sample_bandage',
+          category: 'sample_first_aid',
+          stock: 4,
+          buyPrice: 1000,
+          sellPrice: 1500,
+        ),
+      ],
+      newBatch: (option: 1, quantity: 20, buyPrice: 1200, sellPrice: 1500),
+    ),
     SampleShop('guide_grocery', [
       SampleProduct(
         'guide_cola',

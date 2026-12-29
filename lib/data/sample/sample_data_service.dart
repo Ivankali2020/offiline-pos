@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/data/repositories/attribute_repository.dart';
 import 'package:abpos/data/repositories/brand_repository.dart';
+import 'package:abpos/data/repositories/cash_register_repository.dart';
 import 'package:abpos/data/repositories/category_repository.dart';
 import 'package:abpos/data/repositories/expense_category_repository.dart';
 import 'package:abpos/data/repositories/expense_repository.dart';
@@ -12,6 +13,7 @@ import 'package:abpos/data/repositories/payment_repository.dart';
 import 'package:abpos/data/repositories/product_repository.dart';
 import 'package:abpos/data/repositories/product_unit_repository.dart';
 import 'package:abpos/data/repositories/purchase_repository.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/data/repositories/supplier_repository.dart';
 import 'package:abpos/data/repositories/unit_repository.dart';
 import 'package:abpos/data/repositories/variant_repository.dart';
@@ -159,7 +161,7 @@ const _expenses =
         note: null,
       ),
       (
-        daysAgo: 2,
+        daysAgo: 1,
         type: 'drawing',
         category: 'sample_owner',
         amount: 3000,
@@ -217,15 +219,27 @@ class _SampleWriter {
   /// The ids of the payment methods, by name, with their accounts.
   final _payments = <String, ({int id, int? accountId})>{};
 
+  /// The sales of which something is returned, by the id of the order.
+  final _returnedSales = <int, _Sale>{};
+
+  /// In the order in which it happened, so that the stock movements add up.
   Future<void> write() async {
     final suppliers = [
       for (final number in [1, 2]) await _addSupplier(number),
     ];
     await _addProducts();
+    if (shop.newBatch != null) await StockRepository().setBatchStock(true);
     await _addPayments();
-    await _addPurchases(suppliers);
-    await _addSales();
-    await _addExpenses();
+
+    await _addSales(from: 20, to: 11);
+    await _addReceivedPurchase(suppliers.first);
+    await _addSales(from: 10, to: 2);
+    await _addExpenses(from: 20, to: 2);
+    await _addWaitingPurchase(suppliers.last);
+    await _addYesterday();
+    await _addSales(from: 0, to: 0);
+    await _addReturns();
+    await _dateMovements();
   }
 
   /// A time at which a shop is open. Today it is a little before [now].
@@ -312,11 +326,7 @@ class _SampleWriter {
           sellPrice: product.sellPrice,
           hasVariant: product.variants.isNotEmpty,
           isActive: true,
-          expiredDate: expiresInDays == null
-              ? null
-              : formatDateInput(
-                  DateTime(now.year, now.month, now.day + expiresInDays),
-                ),
+          expiredDate: expiresInDays == null ? null : _dateIn(expiresInDays),
           baseUnitId: baseUnitId,
           createdAt: _opened,
           updatedAt: _opened,
@@ -472,14 +482,17 @@ class _SampleWriter {
     }
   }
 
-  /// One purchase that is in stock and partly paid, and one that waits, with
-  /// the products that are running out.
-  Future<void> _addPurchases(List<int> suppliers) async {
+  /// A purchase that is in stock and partly paid.
+  Future<void> _addReceivedPurchase(int supplierId) async {
     final repository = PurchaseRepository();
+    final batch = shop.newBatch;
 
-    final received = await _addPurchase(_time(10, 0), suppliers.first, const [
-      _Line(0, 2, 2),
-      _Line(1, 5, 1),
+    final received = await _addPurchase(_time(10, 0), supplierId, [
+      if (batch == null)
+        const _Line(0, 2, 2)
+      else
+        _Line(0, batch.quantity, batch.option),
+      const _Line(1, 5, 1),
     ], paidShare: 0.5);
     await repository.completePurchase(received.id);
     final paid = _time(6, 1).toIso8601String();
@@ -487,15 +500,15 @@ class _SampleWriter {
       PurchasePayment(
         purchaseId: received.id,
         amount: _roundTo100(received.total * 0.25),
+        paymentId: _payments[_kbzPay]!.id,
         createdAt: paid,
       ),
     );
-
-    await _addPurchase(_time(1, 2), suppliers.last, const [
-      _Line(5, 20),
-      _Line(4, 10),
-    ]);
   }
+
+  /// A purchase of the products that are running out.
+  Future<void> _addWaitingPurchase(int supplierId) =>
+      _addPurchase(_time(1, 2), supplierId, const [_Line(5, 20), _Line(4, 10)]);
 
   Future<({int id, double total})> _addPurchase(
     DateTime time,
@@ -504,24 +517,7 @@ class _SampleWriter {
     double paidShare = 0,
   }) async {
     final created = time.toIso8601String();
-    final products = [
-      for (final line in lines)
-        if (_optionOf(line) case final option)
-          PurchaseProduct(
-            // Set when the purchase is saved.
-            purchaseId: 0,
-            productId: option.productId,
-            variantId: option.variantId,
-            quantity: line.quantity * option.size,
-            costPrice: option.buyPrice,
-            sellPrice: option.sellPrice,
-            totalCost: option.buyPrice * line.quantity,
-            purchaseUnitId: option.unitId,
-            purchaseQty: option.unitId == null ? null : line.quantity,
-            createdAt: created,
-            updatedAt: created,
-          ),
-    ];
+    final products = [for (final line in lines) _purchaseLine(line, created)];
     final total = products.fold(0.0, (sum, item) => sum + item.totalCost);
     final paid = _roundTo100(total * paidShare);
     final id = await PurchaseRepository().savePurchaseWithProducts(
@@ -533,6 +529,7 @@ class _SampleWriter {
         paidAmount: paid,
         dueAmount: total - paid,
         status: 'pending',
+        paymentId: paid > 0 ? _payments[_cash]!.id : null,
         createdAt: created,
         updatedAt: created,
       ),
@@ -541,35 +538,121 @@ class _SampleWriter {
     return (id: id, total: total);
   }
 
-  Future<void> _addSales() async {
+  PurchaseProduct _purchaseLine(_Line line, String created) {
+    final option = _optionOf(line);
+    final batch = line.product == 0 ? shop.newBatch : null;
+    final buyPrice = batch?.buyPrice ?? option.buyPrice;
+    final expiresInDays = shop.products[line.product].expiresInDays;
+
+    return PurchaseProduct(
+      // Set when the purchase is saved.
+      purchaseId: 0,
+      productId: option.productId,
+      variantId: option.variantId,
+      quantity: line.quantity * option.size,
+      costPrice: buyPrice,
+      sellPrice: batch?.sellPrice ?? option.sellPrice,
+      totalCost: buyPrice * line.quantity,
+      purchaseUnitId: option.unitId,
+      purchaseQty: option.unitId == null ? null : line.quantity,
+      expiredDate: shop.newBatch == null || expiresInDays == null
+          ? null
+          : _dateIn(expiresInDays + 200),
+      createdAt: created,
+      updatedAt: created,
+    );
+  }
+
+  String _dateIn(int days) =>
+      formatDateInput(DateTime(now.year, now.month, now.day + days));
+
+  /// The sales [from] that many days ago up to [to].
+  Future<void> _addSales({required int from, required int to}) async {
     for (final (index, sale) in _sales.indexed) {
-      final time = _time(sale.daysAgo, index);
-      final order = _order(sale, time, index);
+      if (sale.daysAgo > from || sale.daysAgo < to) continue;
+      final order = _order(sale, _time(sale.daysAgo, index), index);
       final id = await OrderRepository().saveOrderWithProducts(order, [
         for (final line in sale.lines) _orderLine(line, order.createdAt!),
       ]);
-
-      if (sale.returned case (:final reason, :final isRestocked)) {
-        final lines = await OrderRepository().findProductsByOrderId(id);
-        await OrderReturnRepository().createOrderReturn(
-          OrderReturn(
-            invoiceNumber: 'RET-${order.invoiceNumber}',
-            orderId: id,
-            sellerId: _sellerId,
-          ),
-          [
-            OrderReturnProduct(
-              // Set when the return is saved.
-              orderReturnId: 0,
-              orderProductId: lines.first.id!,
-              quantity: 1,
-              individualReason: reason.tr,
-              isRestocked: isRestocked,
-            ),
-          ],
-        );
-      }
+      if (sale.returned != null) _returnedSales[id] = sale;
     }
+  }
+
+  /// A return always gets the current time, so these come last.
+  Future<void> _addReturns() async {
+    for (final MapEntry(key: orderId, value: sale) in _returnedSales.entries) {
+      final (:reason, :isRestocked) = sale.returned!;
+      final lines = await OrderRepository().findProductsByOrderId(orderId);
+      await OrderReturnRepository().createOrderReturn(
+        OrderReturn(
+          invoiceNumber: 'RET-${now.millisecondsSinceEpoch + orderId}',
+          orderId: orderId,
+          sellerId: _sellerId,
+        ),
+        [
+          OrderReturnProduct(
+            // Set when the return is saved.
+            orderReturnId: 0,
+            orderProductId: lines.first.id!,
+            quantity: 1,
+            individualReason: reason.tr,
+            isRestocked: isRestocked,
+          ),
+        ],
+      );
+    }
+  }
+
+  /// The cash register was open yesterday, and 200 were missing in the evening.
+  Future<void> _addYesterday() async {
+    const opening = 10000.0;
+    final registers = CashRegisterRepository();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+
+    await registers.open(
+      amount: opening,
+      now: yesterday.add(const Duration(hours: 8, minutes: 30)),
+    );
+    await _addSales(from: 1, to: 1);
+    await _addExpenses(from: 1, to: 1);
+
+    final register = (await registers.findOpen())!;
+    final expected = CashRegisterRepository.expectedCash(
+      register,
+      await registers.findTotals(register.id),
+    );
+    await registers.close(
+      register,
+      counted: expected - 200,
+      kept: opening,
+      now: yesterday.add(const Duration(hours: 20)),
+    );
+  }
+
+  /// Movements get the time at which they are saved, but these happened on the
+  /// day of their record.
+  Future<void> _dateMovements() async {
+    final db = await DBProvider.instance.database;
+    await db.execute(
+      '''
+      UPDATE stock_movements SET created_at = CASE type
+        WHEN 'sale' THEN (
+          SELECT o.created_at FROM order_products op
+          JOIN orders o ON o.id = op.order_id
+          WHERE op.id = order_product_id)
+        WHEN 'purchase' THEN (
+          SELECT created_at FROM purchase_products
+          WHERE id = purchase_product_id)
+        ELSE ? END
+      WHERE type IN ('opening', 'sale', 'purchase')
+      ''',
+      [_opened],
+    );
+    await db.execute('''
+      UPDATE register_movements SET created_at = IFNULL(
+        (SELECT created_at FROM orders WHERE id = order_id),
+        (SELECT created_at FROM expanses WHERE id = expanse_id))
+    ''');
   }
 
   Order _order(_Sale sale, DateTime time, int index) {
@@ -630,12 +713,14 @@ class _SampleWriter {
     );
   }
 
-  Future<void> _addExpenses() async {
+  /// The expenses [from] that many days ago up to [to].
+  Future<void> _addExpenses({required int from, required int to}) async {
     final categories = {
       for (final category in await ExpenseCategoryRepository().findAll())
         category.name: category.id!,
     };
     for (final (index, expense) in _expenses.indexed) {
+      if (expense.daysAgo > from || expense.daysAgo < to) continue;
       final created = _time(expense.daysAgo, index).toIso8601String();
       final category = expense.category.tr;
       await ExpenseRepository().insert(
