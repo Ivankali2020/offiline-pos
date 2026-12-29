@@ -52,11 +52,6 @@ const _examples = <String, _Example?>{
 class BatchGuidePage extends StatelessWidget {
   const BatchGuidePage({super.key});
 
-  Future<bool> _change(bool isOn) async {
-    await Get.find<SettingsController>().setBatchStock(isOn);
-    return true;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Obx(
@@ -64,7 +59,7 @@ class BatchGuidePage extends StatelessWidget {
         name: 'batch_stock'.tr,
         isOn: Get.find<SettingsController>().usesBatches,
         turnOffMessage: 'batch_guide_turn_off_text'.tr,
-        onChanged: _change,
+        onChanged: Get.find<SettingsController>().setBatchStock,
         builder: _buildGuide,
       ),
     );

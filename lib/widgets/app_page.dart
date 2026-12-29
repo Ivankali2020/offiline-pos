@@ -113,7 +113,10 @@ class _AppPageState extends State<AppPage> {
               onPressed: _toggleSearch,
             ),
           ...widget.actions,
-          if (!isPinned) const SizedBox(width: 4),
+          if (!isPinned)
+            const SizedBox(width: 4)
+          else if (canGoBack)
+            const SizedBox(width: AppSpace.lg),
         ],
       ),
       body: widget.body,

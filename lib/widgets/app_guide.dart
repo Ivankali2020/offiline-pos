@@ -23,7 +23,11 @@ class AppGuideButton extends StatelessWidget {
     return IconButton(
       tooltip: title,
       icon: const Icon(LucideIcons.info, size: 20),
-      onPressed: () => Get.toNamed(route),
+      onPressed: () {
+        // Otherwise the keyboard opens again on the way back.
+        FocusManager.instance.primaryFocus?.unfocus();
+        Get.toNamed(route);
+      },
     );
   }
 }
@@ -120,6 +124,7 @@ class FeatureGuide extends StatefulWidget {
     required this.name,
     required this.isOn,
     required this.turnOffMessage,
+    this.beforeTurnOff,
     required this.onChanged,
     required this.builder,
   });
@@ -130,9 +135,11 @@ class FeatureGuide extends StatefulWidget {
   /// What happens when it is turned off.
   final String turnOffMessage;
 
-  /// Turns it on or off. Returns false when that is not possible now and the
-  /// user knows why.
-  final Future<bool> Function(bool isOn) onChanged;
+  /// Returns false when it can't be turned off now and the user knows why.
+  final Future<bool> Function()? beforeTurnOff;
+
+  /// Turns it on or off.
+  final Future<void> Function(bool isOn) onChanged;
 
   /// Builds the [AppGuidePage] with the button as its bottom bar.
   final Widget Function(Widget button) builder;
@@ -151,7 +158,7 @@ class _FeatureGuideState extends State<FeatureGuide> {
 
     setState(() => _isBusy = true);
     try {
-      if (!await widget.onChanged(isOn)) return;
+      await widget.onChanged(isOn);
       if (mounted) Navigator.pop(context);
       Get.snackbar(
         'success'.tr,
@@ -168,6 +175,8 @@ class _FeatureGuideState extends State<FeatureGuide> {
   }
 
   Future<bool> _confirmTurnOff() async {
+    if (await widget.beforeTurnOff?.call() == false || !mounted) return false;
+
     final confirmed = await confirmAction(
       context,
       title: 'feature_turn_off_title'.trParams({'name': widget.name}),

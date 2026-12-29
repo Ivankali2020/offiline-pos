@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
-import 'package:abpos/data/repositories/cash_register_repository.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -51,25 +51,18 @@ const _examples = <String, _Example>{
 class CashRegisterGuidePage extends StatelessWidget {
   const CashRegisterGuidePage({super.key});
 
-  Future<bool> _change(BuildContext context, bool isOn) async {
-    try {
-      await Get.find<SettingsController>().setCashRegister(isOn);
-      return true;
-    } on RegisterOpenException {
-      // Not awaited, because the guide is covered until this returns.
-      if (context.mounted) unawaited(_askToClose(context));
-      return false;
-    }
-  }
+  /// An open register must be counted and closed first.
+  Future<bool> _isClosed(BuildContext context) async {
+    if (Get.find<CashRegisterController>().open.value == null) return true;
 
-  Future<void> _askToClose(BuildContext context) async {
     final confirmed = await confirmAction(
       context,
       title: 'register_guide_still_open'.tr,
       message: 'register_guide_close_first'.tr,
       confirmLabel: 'register_guide_go'.tr,
     );
-    if (confirmed == true) await Get.toNamed(AppRoutes.cashRegister);
+    if (confirmed == true) unawaited(Get.toNamed(AppRoutes.cashRegister));
+    return false;
   }
 
   @override
@@ -79,7 +72,8 @@ class CashRegisterGuidePage extends StatelessWidget {
         name: 'cash_register'.tr,
         isOn: Get.find<SettingsController>().usesCashRegister,
         turnOffMessage: 'register_guide_turn_off_text'.tr,
-        onChanged: (isOn) => _change(context, isOn),
+        beforeTurnOff: () => _isClosed(context),
+        onChanged: Get.find<SettingsController>().setCashRegister,
         builder: _buildGuide,
       ),
     );

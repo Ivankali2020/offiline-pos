@@ -58,9 +58,16 @@ class AppLinkGroup extends StatelessWidget {
 
   Widget _buildRow(AppLink link) {
     final color = link.isDestructive ? AppColors.danger : AppColors.text;
+    final onTap = link.onTap;
 
     return InkWell(
-      onTap: link.onTap,
+      // Otherwise the keyboard opens again on the way back.
+      onTap: onTap == null
+          ? null
+          : () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              onTap();
+            },
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.lg,

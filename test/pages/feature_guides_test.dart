@@ -1,7 +1,8 @@
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
-import 'package:abpos/data/repositories/cash_register_repository.dart';
 import 'package:abpos/data/translations.dart';
+import 'package:abpos/models/cash_register.dart';
 import 'package:abpos/models/receipt_paper.dart';
 import 'package:abpos/models/settings.dart';
 import 'package:abpos/pages/cash_register/cash_register_guide_page.dart';
@@ -52,6 +53,13 @@ class _FakeSettingsController extends SettingsController {
 class _FakePrinterController extends PrinterController {
   @override
   Future<void> loadPrinters() async {}
+}
+
+/// Has an open register.
+class _FakeCashRegisterController extends CashRegisterController {
+  @override
+  Future<void> load() async =>
+      open.value = const CashRegister(id: 1, openedAt: '', openingAmount: 0);
 }
 
 /// Opens [page] on a phone of 360 dp. It is so high that all of a page is built.
@@ -196,18 +204,13 @@ void main() {
   });
 
   testWidgets('an open register must be closed first', (tester) async {
-    Get.put<SettingsController>(
-      _FakeSettingsController(
-        isOn: true,
-        problem: const RegisterOpenException(),
-      ),
-    );
+    Get.put<SettingsController>(_FakeSettingsController(isOn: true));
+    Get.put<CashRegisterController>(_FakeCashRegisterController());
     await _pump(tester, const CashRegisterGuidePage());
     await tester.tap(find.text('Turn off'));
     await tester.pumpAndSettle();
-    await _tapAndWait(tester, find.text('Turn off').last);
     expect(find.text('register_guide_still_open'.tr), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('register_guide_turn_off_text'.tr), findsNothing);
 
     await tester.tap(find.text('Go to register'));
     await tester.pumpAndSettle();
