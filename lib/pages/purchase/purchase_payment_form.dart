@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_payment.dart';
@@ -8,6 +9,7 @@ import 'package:abpos/widgets/app_bottom_sheet.dart';
 import 'package:abpos/widgets/form/custom_date_field.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:abpos/widgets/form/form_action_buttons.dart';
+import 'package:abpos/widgets/form/payment_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -36,6 +38,7 @@ class _PurchasePaymentFormState extends State<PurchasePaymentForm> {
     text: formatForInput(widget.purchase.dueAmount),
   );
   final _date = TextEditingController(text: formatDateInput(DateTime.now()));
+  int? _paymentId = Get.find<PaymentController>().cash?.id;
   bool _isSaving = false;
 
   double get _due => widget.purchase.dueAmount;
@@ -65,6 +68,7 @@ class _PurchasePaymentFormState extends State<PurchasePaymentForm> {
         PurchasePayment(
           purchaseId: widget.purchase.id!,
           amount: double.parse(_amount.text.trim()),
+          paymentId: _paymentId,
           createdAt: atTimeOf(_date.text, DateTime.now()).toIso8601String(),
         ),
       );
@@ -104,6 +108,10 @@ class _PurchasePaymentFormState extends State<PurchasePaymentForm> {
                     DueText(_due - (double.tryParse(_amount.text.trim()) ?? 0)),
               ),
             ],
+          ),
+          PaymentField(
+            paymentId: _paymentId,
+            onChanged: (id) => setState(() => _paymentId = id),
           ),
           CustomDateField(
             controller: _date,

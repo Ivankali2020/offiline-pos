@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/order_return_controller.dart';
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/pages/order_return/order_return_detail_page.dart';
@@ -93,7 +94,7 @@ class _ReturnCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final time = item.createdAt;
     final customer = item.customerName?.trim() ?? '';
-    final OrderReturn(:quantity, :restockedQuantity) = item;
+    final OrderReturn(:quantity, :restockedQuantity, :paymentId) = item;
 
     return AppRecordCard(
       title: item.invoiceNumber,
@@ -111,6 +112,11 @@ class _ReturnCard extends StatelessWidget {
             restockedQuantity < quantity
                 ? '${'restocked'.tr} $restockedQuantity/$quantity'
                 : 'restocked'.tr,
+          ),
+        if (paymentId != null)
+          AppFact(
+            LucideIcons.wallet,
+            Get.find<PaymentController>().paymentName(paymentId),
           ),
       ],
       amount: formatMoney(item.totalRefundAmount),

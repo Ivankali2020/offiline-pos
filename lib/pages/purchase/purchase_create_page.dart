@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase_product.dart';
@@ -15,6 +16,7 @@ import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/form/add_button.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
+import 'package:abpos/widgets/form/payment_field.dart';
 import 'package:abpos/widgets/form/supplier_field.dart';
 import 'package:abpos/widgets/quantity_stepper.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +37,7 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
   final _paid = TextEditingController();
   final _note = TextEditingController();
   int? _supplierId;
+  int? _paymentId = Get.find<PaymentController>().cash?.id;
   bool _isSaving = false;
 
   double get _paidAmount => double.tryParse(_paid.text.trim()) ?? 0;
@@ -82,6 +85,7 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
         _cart.items.toList(),
         supplierId: _supplierId,
         paidAmount: _paidAmount,
+        paymentId: _paymentId,
         note: note.isEmpty ? null : note,
       );
       Get.off(() => PurchaseDetailPage(purchase: purchase));
@@ -177,7 +181,18 @@ class _PurchaseCreatePageState extends State<PurchaseCreatePage> {
                 final total = _cart.totalAmount;
                 return ListenableBuilder(
                   listenable: _paid,
-                  builder: (context, _) => DueText(total - _paidAmount),
+                  builder: (context, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpace.lg,
+                    children: [
+                      DueText(total - _paidAmount),
+                      if (_paidAmount > 0)
+                        PaymentField(
+                          paymentId: _paymentId,
+                          onChanged: (id) => setState(() => _paymentId = id),
+                        ),
+                    ],
+                  ),
                 );
               }),
             ],

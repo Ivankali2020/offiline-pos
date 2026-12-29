@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/order_return_controller.dart';
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
@@ -74,6 +75,7 @@ class _OrderReturnDetailPageState extends State<OrderReturnDetailPage> {
   Widget _buildBody(OrderReturn item) {
     final products = item.returnProducts ?? const [];
     final customer = item.customerName?.trim() ?? '';
+    final paymentId = item.paymentId;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.lg),
@@ -96,6 +98,10 @@ class _OrderReturnDetailPageState extends State<OrderReturnDetailPage> {
               'date'.tr: formatDateTime(item.createdAt?.toIso8601String()),
               'original_invoice'.tr: item.originalInvoiceNumber,
               'customer'.tr: customer.isEmpty ? 'walk_in'.tr : customer,
+              if (paymentId != null)
+                'payment_method'.tr: Get.find<PaymentController>().paymentName(
+                  paymentId,
+                ),
               'restocking_decision'.tr: item.restockingDecision,
             }),
           ),
