@@ -6,10 +6,7 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-import 'db_seed.dart';
-import 'db_seed_orders.dart';
 import 'pos_schema.dart';
-import 'db_products.dart';
 
 /// The chosen file is not a backup of this app.
 class InvalidBackupException implements Exception {
@@ -28,7 +25,6 @@ class DBProvider {
 
   Database? _database;
   Completer<Database>? _initCompleter;
-  bool _includeDevDataOnCreate = true;
 
   static const List<String> _requiredBackupTables = [
     'sellers',
@@ -77,25 +73,15 @@ class DBProvider {
     _database = db;
   }
 
-  Future<Database> initDB({bool includeDevData = true}) async {
-    final path = await databasePath();
-    return _openDatabaseAtPath(path, includeDevData: includeDevData);
-  }
-
-  Future<Database> resetAndSeedDatabase() async {
-    final path = await currentDatabasePath();
-    await close();
-    _initCompleter = null;
-    await deleteDatabase(path);
-    return _openDatabaseAtPath(path, includeDevData: true);
-  }
+  Future<Database> initDB() async =>
+      _openDatabaseAtPath(await databasePath());
 
   Future<Database> resetDatabaseToDefaults() async {
     final path = await currentDatabasePath();
     await close();
     _initCompleter = null;
     await deleteDatabase(path);
-    return _openDatabaseAtPath(path, includeDevData: false);
+    return _openDatabaseAtPath(path);
   }
 
   Future<String> databasePath() async {
@@ -143,7 +129,7 @@ class DBProvider {
     final backupPath = join(baseDirectory.path, 'abpos-backup-$timestamp.db');
     await sourceFile.copy(backupPath);
 
-    await _openDatabaseAtPath(sourcePath, includeDevData: true);
+    await _openDatabaseAtPath(sourcePath);
     await _logExport(filePath: backupPath, exporter: exporter);
     return backupPath;
   }
@@ -168,7 +154,7 @@ class DBProvider {
       await file.copy(destinationPath);
     }
 
-    final db = await _openDatabaseAtPath(destinationPath, includeDevData: true);
+    final db = await _openDatabaseAtPath(destinationPath);
     await _ensureLogTables(db);
     await _logImport(
       filePath: sourcePath,
@@ -186,40 +172,7 @@ class DBProvider {
     for (final script in createTables) {
       await db.execute(script);
     }
-
     await _seedDefaults(db);
-    if (_includeDevDataOnCreate) {
-      await seedDevData(db);
-    }
-  }
-
-  Future<void> seedDevData(Database db) async {
-    final tables = {
-      'sellers': DBSeed.sellers,
-      'categories': DBSeed.categories,
-      'brands': DBSeed.brands,
-      'suppliers': DBSeed.suppliers,
-      'attributes': DBSeed.attributes,
-      'attribute_values': DBSeed.attributeValues,
-      'products': DbProducts.products,
-      'product_attribute_values': DBSeed.productAttributeValues,
-      'expanse_categories': DBSeed.expenseCategoriesSeed,
-      'expanses': DBSeed.expensesSeed,
-      'purchases': DBSeed.purchasesSeed,
-      'purchase_products': DBSeed.purchaseProductsSeed,
-      'orders': DBSeedOrders.orders,
-      'order_products': DBSeedOrders.orderProducts,
-    };
-
-    for (var entry in tables.entries) {
-      for (var row in entry.value) {
-        await db.insert(
-          entry.key,
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-    }
   }
 
   Future<void> _seedDefaults(Database db) async {
@@ -265,11 +218,7 @@ class DBProvider {
     }
   }
 
-  Future<Database> _openDatabaseAtPath(
-    String path, {
-    required bool includeDevData,
-  }) async {
-    _includeDevDataOnCreate = includeDevData;
+  Future<Database> _openDatabaseAtPath(String path) async {
     _database = await openDatabase(
       path,
       version: 8,

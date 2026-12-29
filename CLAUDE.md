@@ -27,7 +27,7 @@ The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `
 
 ### Startup and state
 
-The app starts on `SplashPage` (route `/splash`), which awaits `AppBindings.initServices()` and then opens Home. That call opens the database and registers most controllers with `permanent: true`, so none exists before Home. Pages use `Get.find`. The exceptions are `OrderReturnController`, `OrderProductController`, `BackupController` and `ImportController`, which their pages register with `Get.put`.
+The app starts on `SplashPage` (route `/splash`), which awaits `AppBindings.initServices()` and then opens Home. That call opens the database and registers most controllers with `permanent: true`, so none exists before Home. Pages use `Get.find`. The exceptions are `OrderReturnController`, `OrderProductController`, `BackupController`, `ImportController` and `SampleDataController`, which their pages register with `Get.put`.
 
 The launch screen of Android shows the logo in the place and size of `SplashPage` (160 dp), so that the animation starts from it: `launch_background.xml`, and `values-v31/styles.xml` for Android 12 and newer. `drawable-xxxhdpi/splash_logo.webp` is a copy of `assets/images/logo_mark.webp`, so change both together.
 
@@ -41,11 +41,11 @@ The language (`LanguageService`) and the font (`FontService`) are stored with `s
 
 - **Migrations:** there is no `onUpgrade`, and bumping `version` does nothing for existing installs. To add a column, update `pos_schema.dart` and also add an idempotent `ALTER TABLE` in an `_ensure…` method called from `DBProvider._openDatabaseAtPath`. That path also runs on restored backups, so older backups get upgraded too.
 - **Units:** the first units (Tablet, Strip, Box, …) are inserted only together with their table, so that a deleted one does not come back.
-- **New tables:** add the script to `createScripts` in `_onCreate`, and create it for existing installs with `CREATE TABLE IF NOT EXISTS`, as `_ensureLogTables` does. Adding it to `_requiredBackupTables` makes restore reject backups made before the table existed.
-- **Demo data:** `initDB()` defaults to `includeDevData: true`, so a fresh install, including a release build, is filled with the demo pharmacy data. Only the "reset all data" action creates a database without it.
-- **Seed files are huge:** `db_seed_orders.dart` (120k lines), `db_seed.dart` and `db_products.dart`. Do not read them whole, and exclude them from searches.
+- **New tables:** add the script to `createTables` in `pos_schema.dart`, and create it for existing installs with `CREATE TABLE IF NOT EXISTS`, as `_ensureLogTables` does. Adding it to `_requiredBackupTables` makes restore reject backups made before the table existed.
+- **New databases are empty:** they get only the rows of `_seedDefaults`. Releases before the sample shops filled every install with the data of a demo pharmacy, so many phones still have it.
+- **Sample shops:** "Try with sample data" on `MorePage` fills an empty shop with one of the six businesses in `data/sample/sample_shops.dart`. `SampleDataService` holds the sales, returns, purchases and expenses that all of them share, and saves everything through the repositories, so that the money and stock rules hold. It refuses a shop with data. Only test builds may delete that first (`SampleDataController.canReplace`). `test/sample_data_test.dart` checks each shop, also that one product is low and one is out of stock.
 - **Spelling:** the expense tables and columns are really named `expanses`, `expanse_categories` and `expanse_category_id`. Dart code uses `expense`.
-- **Dates** are text. Seed rows use `yyyy-MM-dd HH:mm:ss` and the app writes ISO 8601 with a `T`, so compare days with `substr(created_at, 1, 10)`.
+- **Dates** are text. Rows of the old demo data use `yyyy-MM-dd HH:mm:ss` and the app writes ISO 8601 with a `T`, so compare days with `substr(created_at, 1, 10)`.
 - **Single seller:** `seller_id` is hard-coded to 1 throughout.
 
 ### Money and stock rules
@@ -93,7 +93,7 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 
 ## Tests
 
-Tests run on in-memory or temp-file SQLite through `sqflite_common_ffi`, injected with `DBProvider.instance.setTestDatabase(db)`. That call skips the `_ensure…` migrations, so the test schema must already be complete. Build it from the constants in `pos_schema.dart`.
+Tests run on in-memory or temp-file SQLite through `sqflite_common_ffi`, injected with `DBProvider.instance.setTestDatabase(db)`. That call skips the `_ensure…` migrations, so the test schema must already be complete. Build it from `createTables` in `pos_schema.dart`.
 
 Some existing tests use their own copied `CREATE TABLE` statements, which are out of date: `product_repository_test.dart` lacks `products.expired_date`, and the dashboard expense test in `scratch_db_test.dart` lacks `expanses.transaction_type` and expects per-unit profit.
 
