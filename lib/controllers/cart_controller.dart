@@ -1,16 +1,19 @@
 import 'package:get/get.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/models/product.dart';
+import 'package:abpos/models/product_unit.dart';
+import 'package:abpos/models/variant.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
-import 'package:intl/intl.dart';
+import 'package:abpos/utils/batch_split.dart';
 
 class CartController extends GetxController {
   final RxList<OrderProduct> items = <OrderProduct>[].obs;
 
   // POS Sale State
-  final RxString invoiceNumber = ''.obs;
-  final Rx<DateTime> saleDate = DateTime.now().obs;
+
+  /// Null means the moment the sale is completed.
+  final Rxn<DateTime> saleDate = Rxn<DateTime>();
   final RxString customerName = ''.obs;
   final RxString customerPhone = ''.obs;
   final RxString note = ''.obs;
@@ -19,110 +22,97 @@ class CartController extends GetxController {
   final RxDouble discountValue = 0.0.obs;
   final RxBool isPercentageDiscount = false.obs;
   final RxDouble deliveryFees = 0.0.obs;
+
+  /// The tax in percent that was typed in for this sale. Null means the default
+  /// of the settings.
+  final RxnDouble customTaxRate = RxnDouble();
   final RxDouble receivedAmount = 0.0.obs;
-  final RxInt selectedPaymentId = 1.obs;
+
+  /// Null until the checkout selects the first one.
+  final RxnInt selectedPaymentId = RxnInt();
   final RxnInt selectedPaymentAccountId = RxnInt();
   final RxnString paymentImagePath = RxnString();
 
-  @override
-  void onInit() {
-    super.onInit();
-    generateInvoiceNumber();
-  }
-
-  void generateInvoiceNumber() {
-    final now = DateTime.now();
-    invoiceNumber.value = 'INV-${DateFormat('yyyyMMddHHmmss').format(now)}';
-  }
-
+  /// Adds [item], or raises the quantity of the line with the same product,
+  /// variant and unit.
   void addItem(OrderProduct item) {
-    final existingIndex = items.indexWhere(
-      (element) =>
-          element.productId == item.productId &&
-          element.variantId == item.variantId,
+    final index = items.indexWhere(
+      (line) => _isSameStock(line, item) && line.unitName == item.unitName,
     );
-    if (existingIndex >= 0) {
-      final existing = items[existingIndex];
-      items[existingIndex] = OrderProduct(
-        id: existing.id,
-        orderId: existing.orderId,
-        productId: existing.productId,
-        variantId: existing.variantId,
-        attributes: existing.attributes,
-        price: existing.price,
-        discountPrice: existing.discountPrice,
-        discount: existing.discount,
-        quantity: existing.quantity + item.quantity,
-        profit: existing.profit + item.profit,
-        originalBuyPrice: existing.originalBuyPrice,
-        originalPrice: existing.originalPrice,
-        totalRefundedAmount: existing.totalRefundedAmount,
-        createdAt: existing.createdAt,
-        updatedAt: existing.updatedAt,
-        productName: existing.productName,
-        variantName: existing.variantName,
+    if (index >= 0) {
+      items[index] = items[index].withQuantity(
+        items[index].quantity + item.quantity,
       );
     } else {
       items.add(item);
     }
   }
 
-  void addProduct(Product product, {int quantity = 1, int? variantId}) {
-    final item = OrderProduct(
-      orderId: 0,
-      productId: product.id ?? 0,
-      variantId: variantId,
-      productName: product.name,
-      attributes: null,
-      price: product.sellPrice,
-      discountPrice: product.sellPrice,
-      discount: 0,
-      quantity: quantity,
-      profit: (product.sellPrice - product.buyPrice) * quantity,
-      originalBuyPrice: product.buyPrice,
-      originalPrice: product.sellPrice,
-      totalRefundedAmount: 0,
-      createdAt: DateTime.now().toIso8601String(),
-      updatedAt: DateTime.now().toIso8601String(),
+  /// [unit] is one of `ProductController.unitsOf`, and null for a product
+  /// without units.
+  void addProduct(Product product, {Variant? variant, ProductUnit? unit}) {
+    final rate = unit?.conversionRate ?? 1;
+    final sellPrice =
+        unit?.sellingPrice ?? variant?.sellPrice ?? product.sellPrice;
+    final buyPrice = (variant?.buyPrice ?? product.buyPrice) * rate;
+    final now = DateTime.now().toIso8601String();
+
+    addItem(
+      OrderProduct(
+        orderId: 0,
+        productId: product.id ?? 0,
+        variantId: variant?.id,
+        productName: product.name,
+        variantName: variant?.name,
+        attributes: null,
+        price: sellPrice,
+        discountPrice: sellPrice,
+        discount: 0,
+        quantity: 1,
+        profit: sellPrice - buyPrice,
+        originalBuyPrice: buyPrice,
+        originalPrice: sellPrice,
+        totalRefundedAmount: 0,
+        unitName: unit?.name,
+        conversionRate: rate,
+        createdAt: now,
+        updatedAt: now,
+      ),
     );
-    addItem(item);
   }
 
-  void updateQuantity(int index, int delta) {
+  void updateQuantity(int index, int delta) =>
+      setQuantity(index, items[index].quantity + delta);
+
+  /// Removes the line at 0. Does nothing when there is not enough stock.
+  void setQuantity(int index, int quantity) {
     final item = items[index];
-    final newQty = item.quantity + delta;
-    if (newQty <= 0) {
+    if (quantity <= 0) {
       items.removeAt(index);
-    } else {
-      if (delta > 0 && Get.isRegistered<ProductController>()) {
-        final products = Get.find<ProductController>().products;
-        final product = products.firstWhereOrNull(
-          (p) => p.id == item.productId,
-        );
-        if (product != null && newQty > product.stockQuantity) return;
-      }
-      final unitProfit = item.price - item.originalBuyPrice;
-      items[index] = OrderProduct(
-        id: item.id,
-        orderId: item.orderId,
-        productId: item.productId,
-        variantId: item.variantId,
-        attributes: item.attributes,
-        price: item.price,
-        discountPrice: item.discountPrice,
-        discount: item.discount,
-        quantity: newQty,
-        profit: unitProfit * newQty,
-        originalBuyPrice: item.originalBuyPrice,
-        originalPrice: item.originalPrice,
-        totalRefundedAmount: item.totalRefundedAmount,
-        createdAt: item.createdAt,
-        updatedAt: DateTime.now().toIso8601String(),
-        productName: item.productName,
-        variantName: item.variantName,
-      );
+      return;
     }
+    final max = maxQuantity(item);
+    if (max != null && quantity > item.quantity && quantity > max) return;
+    items[index] = item.withQuantity(quantity);
   }
+
+  /// How many of [item] the stock allows, with what the other lines of the same
+  /// product take. Null when the product is no longer in the catalog.
+  int? maxQuantity(OrderProduct item) {
+    final stock = Get.find<ProductController>().stockForLine(
+      item.productId,
+      item.variantId,
+    );
+    if (stock == null) return null;
+    final taken = items
+        .where((line) => _isSameStock(line, item))
+        .fold<int>(0, (sum, line) => sum + line.baseQuantity);
+    return item.quantity + ((stock - taken) / item.conversionRate).floor();
+  }
+
+  /// Lines in different units still take from the same stock.
+  static bool _isSameStock(OrderProduct a, OrderProduct b) =>
+      a.productId == b.productId && a.variantId == b.variantId;
 
   void removeItem(OrderProduct item) {
     items.remove(item);
@@ -134,13 +124,14 @@ class CartController extends GetxController {
     customerPhone.value = '';
     note.value = '';
     discountValue.value = 0.0;
+    isPercentageDiscount.value = false;
     deliveryFees.value = 0.0;
+    customTaxRate.value = null;
     receivedAmount.value = 0.0;
-    selectedPaymentId.value = 1;
+    selectedPaymentId.value = null;
     selectedPaymentAccountId.value = null;
     paymentImagePath.value = null;
-    generateInvoiceNumber();
-    saleDate.value = DateTime.now();
+    saleDate.value = null;
   }
 
   void selectPayment(int paymentId) {
@@ -156,9 +147,30 @@ class CartController extends GetxController {
     paymentImagePath.value = path;
   }
 
+  /// What each of the [items] is sold as: one line for each price. With batch
+  /// stock a line can take from two batches with different prices.
+  List<List<OrderProduct>> get saleLines {
+    final products = Get.find<ProductController>();
+    if (!products.usesBatches) {
+      return [
+        for (final item in items) [item],
+      ];
+    }
+
+    final split = splitByBatch(
+      items,
+      products.batchesOf,
+      today: DateTime.now(),
+    );
+    return [
+      for (final parts in split.parts) [for (final part in parts) part.line],
+    ];
+  }
+
   // Calculations
-  double get subTotal =>
-      items.fold<double>(0, (sum, item) => sum + item.price * item.quantity);
+  double get subTotal => saleLines
+      .expand((lines) => lines)
+      .fold(0, (sum, line) => sum + line.price * line.quantity);
 
   double get discountAmount {
     if (isPercentageDiscount.value) {
@@ -167,12 +179,19 @@ class CartController extends GetxController {
     return discountValue.value;
   }
 
-  double get taxRate {
-    final settingsController = Get.find<SettingsController>();
-    return settingsController.settings.value?.taxRate ?? 0.0;
-  }
+  double get _defaultTaxRate =>
+      Get.find<SettingsController>().settings.value?.taxRate ?? 0;
 
-  double get taxAmount => (subTotal - discountAmount) * (taxRate / 100);
+  /// Whether the shop takes a tax. Without a default in the settings the
+  /// checkout does not ask for one.
+  bool get usesTax => _defaultTaxRate > 0;
+
+  /// In percent.
+  double get taxRate => usesTax ? customTaxRate.value ?? _defaultTaxRate : 0;
+
+  /// Rounded, because amounts are shown and paid without decimals.
+  double get taxAmount =>
+      ((subTotal - discountAmount) * taxRate / 100).roundToDouble();
 
   double get totalAmount =>
       subTotal - discountAmount + taxAmount + deliveryFees.value;
@@ -181,4 +200,17 @@ class CartController extends GetxController {
 
   int get totalQuantity =>
       items.fold<int>(0, (sum, item) => sum + item.quantity);
+
+  int quantityOfProduct(int? productId) => items
+      .where((item) => item.productId == productId)
+      .fold<int>(0, (sum, item) => sum + item.quantity);
+
+  /// What the lines of a product take from its stock.
+  int stockTakenFrom(int? productId) => items
+      .where((item) => item.productId == productId)
+      .fold<int>(0, (sum, item) => sum + item.baseQuantity);
+
+  int quantityOfVariant(int? variantId) => items
+      .where((item) => item.variantId == variantId)
+      .fold<int>(0, (sum, item) => sum + item.quantity);
 }

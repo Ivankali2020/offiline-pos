@@ -1,8 +1,15 @@
+import 'package:abpos/models/payment.dart';
+
 class Expense {
+  /// The values of [transactionType]. Each is also the key of its text.
+  static const types = ['expense', 'capital', 'drawing'];
+
   final int? id;
   final int categoryId;
   final double amount;
   final String? description;
+
+  /// The name of the payment method, as it is stored. Show [paymentLabel].
   final String paymentMethod;
   final String transactionType;
   final String? createdAt;
@@ -22,6 +29,8 @@ class Expense {
     this.categoryName,
     this.categoryIcon,
   });
+
+  String get paymentLabel => Payment.labelOf(paymentMethod.trim());
 
   factory Expense.fromMap(Map<String, Object?> map) {
     return Expense(

@@ -1,11 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- The other Bluetooth permissions come from flutter_classic_bluetooth. The
+         app never makes the phone visible to others, and it also works on
+         devices without Bluetooth. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" tools:node="remove"/>
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" tools:replace="android:required"/>
     <application
         android:requestLegacyExternalStorage="true"
-        android:label="JADEN"
+        android:label="AB POS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

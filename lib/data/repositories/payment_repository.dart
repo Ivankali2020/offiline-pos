@@ -7,7 +7,7 @@ class PaymentRepository {
     final db = await DBProvider.instance.database;
     final maps = await db.query(
       'payments',
-      orderBy: 'is_published DESC, name ASC',
+      orderBy: 'is_cash DESC, is_published DESC, name ASC',
     );
     return maps.map((map) => Payment.fromMap(map)).toList();
   }
@@ -30,12 +30,16 @@ class PaymentRepository {
     return db.insert('payments', payment.toMap());
   }
 
+  /// The cash method cannot be changed or deleted, because the cash register
+  /// depends on it. This does nothing then.
+  static const _isEditable = 'id = ? AND is_cash = 0';
+
   Future<int> updatePayment(Payment payment) async {
     final db = await DBProvider.instance.database;
     return db.update(
       'payments',
       payment.toMap(),
-      where: 'id = ?',
+      where: _isEditable,
       whereArgs: [payment.id],
     );
   }
@@ -43,6 +47,12 @@ class PaymentRepository {
   Future<void> deletePayment(int id) async {
     final db = await DBProvider.instance.database;
     await db.transaction((txn) async {
+      final rows = await txn.query(
+        'payments',
+        where: _isEditable,
+        whereArgs: [id],
+      );
+      if (rows.isEmpty) return;
       await txn.delete(
         'payment_accounts',
         where: 'payment_id = ?',

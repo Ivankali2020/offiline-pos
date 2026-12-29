@@ -141,6 +141,9 @@ class UpdateService {
       final request = http.Request('GET', Uri.parse(url));
       final streamed = await http.Client().send(request);
 
+      // An error page must not be saved as the update.
+      if (streamed.statusCode != 200) return null;
+
       final contentLength = streamed.contentLength ?? 0;
 
       // Use external storage so Android package installer can access the file.

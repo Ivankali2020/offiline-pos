@@ -1,3 +1,4 @@
+import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class CustomDropdownField<T> extends StatelessWidget {
@@ -30,21 +31,13 @@ class CustomDropdownField<T> extends StatelessWidget {
       onChanged: onChanged,
       validator: validator,
       isDense: isDense,
+      // Cuts long names instead of overflowing.
+      isExpanded: true,
       hint: hint,
+      style: AppText.body.withAppFont(context),
       decoration: InputDecoration(
         labelText: isRequired ? '$label *' : label,
-        labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.primary,
-            width: 2,
-          ),
-        ),
       ),
     );
   }

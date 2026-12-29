@@ -9,6 +9,17 @@ class AttributeRepository {
     return maps.map((map) => Attribute.fromMap(map)).toList();
   }
 
+  /// The values of every attribute, by the id of the attribute.
+  Future<Map<int, List<AttributeValue>>> findValues() async {
+    final db = await DBProvider.instance.database;
+    final maps = await db.query('attribute_values', orderBy: 'value ASC');
+    final values = <int, List<AttributeValue>>{};
+    for (final value in maps.map(AttributeValue.fromMap)) {
+      (values[value.attributeId] ??= []).add(value);
+    }
+    return values;
+  }
+
   Future<List<AttributeValue>> findValuesByAttributeId(int attributeId) async {
     final db = await DBProvider.instance.database;
     final maps = await db.query(
@@ -20,19 +31,74 @@ class AttributeRepository {
     return maps.map((map) => AttributeValue.fromMap(map)).toList();
   }
 
-  Future<int> insert(Attribute attribute) async {
+  Future<bool> isAttributeUsed(int id) =>
+      _isUsed(id, column: 'attribute_id', variantKey: 'attribute_id');
+
+  Future<bool> isValueUsed(int id) =>
+      _isUsed(id, column: 'attribute_value_id', variantKey: 'value_id');
+
+  /// Products point to an attribute with [column]. Variants keep theirs as
+  /// JSON text, where the id follows [variantKey].
+  Future<bool> _isUsed(
+    int id, {
+    required String column,
+    required String variantKey,
+  }) async {
     final db = await DBProvider.instance.database;
-    return await db.insert('attributes', attribute.toMap());
+    final rows = await db.rawQuery(
+      '''
+      SELECT 1 FROM product_attribute_values WHERE $column = ?
+      UNION ALL
+      SELECT 1 FROM variants WHERE attributes LIKE ?
+      LIMIT 1
+      ''',
+      [id, '%"$variantKey":$id,%'],
+    );
+    return rows.isNotEmpty;
   }
 
-  Future<int> update(Attribute attribute) async {
+  /// Saves [attribute] with all its [values], or nothing if one step fails.
+  Future<void> save(
+    Attribute attribute, {
+    required List<AttributeValue> values,
+    required List<int> removedValueIds,
+  }) async {
     final db = await DBProvider.instance.database;
-    return await db.update(
-      'attributes',
-      attribute.toMap(),
-      where: 'id = ?',
-      whereArgs: [attribute.id],
-    );
+    await db.transaction((txn) async {
+      var id = attribute.id;
+      if (id == null) {
+        id = await txn.insert('attributes', attribute.toMap());
+      } else {
+        await txn.update(
+          'attributes',
+          attribute.toMap(),
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+
+      for (final valueId in removedValueIds) {
+        await txn.delete(
+          'attribute_values',
+          where: 'id = ?',
+          whereArgs: [valueId],
+        );
+      }
+
+      for (final value in values) {
+        final map = {...value.toMap(), 'attribute_id': id};
+        if (value.id == null) {
+          await txn.insert('attribute_values', map);
+        } else {
+          await txn.update(
+            'attribute_values',
+            map,
+            where: 'id = ?',
+            whereArgs: [value.id],
+          );
+        }
+      }
+    });
   }
 
   Future<int> delete(int id) async {
@@ -45,29 +111,5 @@ class AttributeRepository {
       );
       return await txn.delete('attributes', where: 'id = ?', whereArgs: [id]);
     });
-  }
-
-  Future<int> insertValue(AttributeValue value) async {
-    final db = await DBProvider.instance.database;
-    return await db.insert('attribute_values', value.toMap());
-  }
-
-  Future<int> updateValue(AttributeValue value) async {
-    final db = await DBProvider.instance.database;
-    return await db.update(
-      'attribute_values',
-      value.toMap(),
-      where: 'id = ?',
-      whereArgs: [value.id],
-    );
-  }
-
-  Future<int> deleteValue(int id) async {
-    final db = await DBProvider.instance.database;
-    return await db.delete(
-      'attribute_values',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
   }
 }

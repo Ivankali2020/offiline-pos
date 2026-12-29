@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 class PrinterController extends GetxController {
   final PrinterRepository _repository = PrinterRepository();
   final RxList<Printer> printers = <Printer>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<Printer> get filteredPrinters {
@@ -20,13 +21,8 @@ class PrinterController extends GetxController {
     }).toList();
   }
 
-  Printer? get defaultPrinter {
-    try {
-      return printers.firstWhere((p) => p.isDefault);
-    } catch (_) {
-      return null;
-    }
-  }
+  /// The printer that receipts go to. The list starts with the default one.
+  Printer? get defaultPrinter => printers.firstOrNull;
 
   @override
   void onInit() {
@@ -35,8 +31,11 @@ class PrinterController extends GetxController {
   }
 
   Future<void> loadPrinters() async {
-    final items = await _repository.findAll();
-    printers.assignAll(items);
+    try {
+      printers.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addPrinter(Printer printer) async {

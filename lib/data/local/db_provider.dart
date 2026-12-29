@@ -6,10 +6,17 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-import 'db_seed.dart';
-import 'db_seed_orders.dart';
 import 'pos_schema.dart';
-import 'db_products.dart';
+
+/// The chosen file is not a backup of this app.
+class InvalidBackupException implements Exception {
+  const InvalidBackupException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'Not a valid AB POS backup: $reason';
+}
 
 class DBProvider {
   DBProvider._();
@@ -18,7 +25,6 @@ class DBProvider {
 
   Database? _database;
   Completer<Database>? _initCompleter;
-  bool _includeDevDataOnCreate = true;
 
   static const List<String> _requiredBackupTables = [
     'sellers',
@@ -67,25 +73,15 @@ class DBProvider {
     _database = db;
   }
 
-  Future<Database> initDB({bool includeDevData = true}) async {
-    final path = await databasePath();
-    return _openDatabaseAtPath(path, includeDevData: includeDevData);
-  }
-
-  Future<Database> resetAndSeedDatabase() async {
-    final path = await currentDatabasePath();
-    await close();
-    _initCompleter = null;
-    await deleteDatabase(path);
-    return _openDatabaseAtPath(path, includeDevData: true);
-  }
+  Future<Database> initDB() async =>
+      _openDatabaseAtPath(await databasePath());
 
   Future<Database> resetDatabaseToDefaults() async {
     final path = await currentDatabasePath();
     await close();
     _initCompleter = null;
     await deleteDatabase(path);
-    return _openDatabaseAtPath(path, includeDevData: false);
+    return _openDatabaseAtPath(path);
   }
 
   Future<String> databasePath() async {
@@ -107,6 +103,11 @@ class DBProvider {
     return databasePath();
   }
 
+  /// Where backups are stored on this phone.
+  Future<Directory> backupDirectory() async => Directory(
+    join((await getApplicationDocumentsDirectory()).path, 'backups'),
+  );
+
   Future<String> exportDatabaseBackup({
     String exporter = 'backup_page',
     String? targetDirectoryOverride,
@@ -120,9 +121,7 @@ class DBProvider {
     await close();
 
     final baseDirectory = targetDirectoryOverride == null
-        ? Directory(
-            join((await getApplicationDocumentsDirectory()).path, 'backups'),
-          )
+        ? await backupDirectory()
         : Directory(targetDirectoryOverride);
     await baseDirectory.create(recursive: true);
 
@@ -130,7 +129,7 @@ class DBProvider {
     final backupPath = join(baseDirectory.path, 'abpos-backup-$timestamp.db');
     await sourceFile.copy(backupPath);
 
-    await _openDatabaseAtPath(sourcePath, includeDevData: true);
+    await _openDatabaseAtPath(sourcePath);
     await _logExport(filePath: backupPath, exporter: exporter);
     return backupPath;
   }
@@ -155,7 +154,7 @@ class DBProvider {
       await file.copy(destinationPath);
     }
 
-    final db = await _openDatabaseAtPath(destinationPath, includeDevData: true);
+    final db = await _openDatabaseAtPath(destinationPath);
     await _ensureLogTables(db);
     await _logImport(
       filePath: sourcePath,
@@ -170,74 +169,15 @@ class DBProvider {
   }
 
   Future<void> _onCreate(Database db, int version) async {
-    final createScripts = [
-      createSellerTable,
-      createRegionTable,
-      createTownshipTable,
-      createCategoryTable,
-      createBrandTable,
-      createSupplierTable,
-      createPaymentTable,
-      createPaymentAccountTable,
-      createProductTable,
-      createVariantTable,
-      createOrderTable,
-      createOrderProductTable,
-      createOrderReturnTable,
-      createOrderReturnProductsTable,
-      createPurchaseTable,
-      createPurchaseProductTable,
-      createExpenseCategoryTable,
-      createExpenseTable,
-      createPrinterTable,
-      createSettingsTable,
-      createExportTable,
-      createImportTable,
-      createAttributeTable,
-      createAttributeValueTable,
-      createProductAttributeValueTable,
-    ];
-
-    for (final script in createScripts) {
+    for (final script in createTables) {
       await db.execute(script);
     }
-
     await _seedDefaults(db);
-    if (_includeDevDataOnCreate) {
-      await seedDevData(db);
-    }
-  }
-
-  Future<void> seedDevData(Database db) async {
-    final tables = {
-      'sellers': DBSeed.sellers,
-      'categories': DBSeed.categories,
-      'brands': DBSeed.brands,
-      'suppliers': DBSeed.suppliers,
-      'attributes': DBSeed.attributes,
-      'attribute_values': DBSeed.attributeValues,
-      'products': DbProducts.products,
-      'product_attribute_values': DBSeed.productAttributeValues,
-      'expanse_categories': DBSeed.expenseCategoriesSeed,
-      'expanses': DBSeed.expensesSeed,
-      'purchases': DBSeed.purchasesSeed,
-      'purchase_products': DBSeed.purchaseProductsSeed,
-      'orders': DBSeedOrders.orders,
-      'order_products': DBSeedOrders.orderProducts,
-    };
-
-    for (var entry in tables.entries) {
-      for (var row in entry.value) {
-        await db.insert(
-          entry.key,
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-    }
   }
 
   Future<void> _seedDefaults(Database db) async {
+    await _seedUnits(db);
+
     await db.insert('sellers', {
       'name': 'My Store',
       'phone': '',
@@ -251,6 +191,7 @@ class DBProvider {
       'name': 'Cash',
       'note': 'Local cash payment',
       'is_published': 1,
+      'is_cash': 1,
       'created_at': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
@@ -270,33 +211,6 @@ class DBProvider {
     });
   }
 
-  Future<int> fixProfitColumn() async {
-    final db = await database;
-    final rows = await db.rawQuery(
-      'SELECT id, price, original_buy_price, quantity, profit FROM order_products',
-    );
-
-    int updated = 0;
-    for (final row in rows) {
-      final price = (row['price'] as num?)?.toDouble() ?? 0.0;
-      final buyPrice = (row['original_buy_price'] as num?)?.toDouble() ?? 0.0;
-      final quantity = (row['quantity'] as num?)?.toInt() ?? 1;
-      final currentProfit = (row['profit'] as num?)?.toDouble() ?? 0.0;
-      final correctProfit = (price - buyPrice) * quantity;
-
-      if ((currentProfit - correctProfit).abs() > 0.01) {
-        await db.update(
-          'order_products',
-          {'profit': correctProfit},
-          where: 'id = ?',
-          whereArgs: [row['id']],
-        );
-        updated++;
-      }
-    }
-    return updated;
-  }
-
   Future<void> close() async {
     final db = _database;
     if (db != null) {
@@ -305,11 +219,7 @@ class DBProvider {
     }
   }
 
-  Future<Database> _openDatabaseAtPath(
-    String path, {
-    required bool includeDevData,
-  }) async {
-    _includeDevDataOnCreate = includeDevData;
+  Future<Database> _openDatabaseAtPath(String path) async {
     _database = await openDatabase(
       path,
       version: 8,
@@ -317,8 +227,17 @@ class DBProvider {
       onCreate: _onCreate,
     );
     await _ensureLogTables(_database!);
+    await _database!.execute(createPurchasePaymentTable);
     await _ensureExpenseTransactionType(_database!);
     await _ensureExpiredDateColumns(_database!);
+    await _ensurePaperSizeColumn(_database!);
+    await _ensureUnits(_database!);
+    await _ensurePaymentMethods(_database!);
+    await _ensureCashRegisters(_database!);
+    await _ensureStockMovements(_database!);
+    for (final script in [...createOrderIndexes, ...createIndexes]) {
+      await _database!.execute(script);
+    }
     return _database!;
   }
 
@@ -334,6 +253,138 @@ class DBProvider {
       );
     } catch (_) {
       // Column already exists — safe to ignore
+    }
+  }
+
+  Future<void> _ensurePaperSizeColumn(Database db) async {
+    try {
+      await db.execute(
+        'ALTER TABLE settings ADD COLUMN paper_size INTEGER NOT NULL DEFAULT 80',
+      );
+    } catch (_) {
+      // Column already exists — safe to ignore
+    }
+  }
+
+  Future<void> _ensureUnits(Database db) async {
+    final tables = await db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'units'",
+    );
+    if (tables.isEmpty) {
+      // Only together with the table, or a deleted unit would come back.
+      await db.transaction((txn) async {
+        await txn.execute(createUnitTable);
+        await _seedUnits(txn);
+      });
+    }
+    await db.execute(createProductUnitTable);
+
+    const unit = 'INTEGER REFERENCES units(id)';
+    await _addColumn(db, 'products', 'base_unit_id', unit);
+    await _addColumn(db, 'order_products', 'unit_name', 'TEXT');
+    await _addColumn(
+      db,
+      'order_products',
+      'conversion_rate',
+      'REAL NOT NULL DEFAULT 1',
+    );
+    await _addColumn(db, 'purchase_products', 'purchase_unit_id', unit);
+    await _addColumn(db, 'purchase_products', 'purchase_qty', 'INTEGER');
+  }
+
+  /// Marks the payment that every database starts with as the cash method, and
+  /// adds the payment method to refunds and supplier payments.
+  Future<void> _ensurePaymentMethods(Database db) async {
+    await _addColumn(db, 'payments', 'is_cash', 'INTEGER NOT NULL DEFAULT 0');
+    await db.execute('''
+      UPDATE payments SET is_cash = 1, name = 'Cash', is_published = 1
+      WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM payments WHERE is_cash = 1)
+    ''');
+
+    const payment = 'INTEGER REFERENCES payments(id)';
+    await _addColumn(db, 'order_returns', 'payment_id', payment);
+    await _addColumn(db, 'purchases', 'payment_id', payment);
+    await _addColumn(db, 'purchase_payments', 'payment_id', payment);
+  }
+
+  Future<void> _ensureCashRegisters(Database db) async {
+    await _addColumn(
+      db,
+      'settings',
+      'cash_register_enabled',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(createCashRegisterTable);
+    await db.execute(createRegisterMovementTable);
+  }
+
+  Future<void> _ensureStockMovements(Database db) async {
+    await _addColumn(
+      db,
+      'settings',
+      'batch_stock_enabled',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _addColumn(db, 'purchase_products', 'batch_number', 'TEXT');
+    await _addColumn(db, 'purchase_products', 'expired_date', 'TEXT');
+    await db.execute(createProductBatchTable);
+    await db.execute(createProductBatchUnitTable);
+
+    final tables = await db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'stock_movements'",
+    );
+    if (tables.isNotEmpty) return;
+
+    // Only together with the table: the stock that is there is the first row of
+    // each product.
+    await db.transaction((txn) async {
+      await txn.execute(createStockMovementTable);
+      final now = DateTime.now().toIso8601String();
+      await txn.execute(
+        '''
+        INSERT INTO stock_movements
+          (product_id, variant_id, type, quantity, stock_after, created_at)
+        SELECT id, NULL, 'opening', stock_quantity, stock_quantity, ?
+        FROM products WHERE has_variant = 0 AND stock_quantity != 0
+        UNION ALL
+        SELECT product_id, id, 'opening', stock_quantity, stock_quantity, ?
+        FROM variants WHERE stock_quantity != 0
+        ''',
+        [now, now],
+      );
+    });
+  }
+
+  Future<void> _addColumn(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    if (columns.any((row) => row['name'] == column)) return;
+    await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+  }
+
+  Future<void> _seedUnits(DatabaseExecutor db) async {
+    final now = DateTime.now().toIso8601String();
+    const names = [
+      'Tablet',
+      'Capsule',
+      'Strip',
+      'Box',
+      'Bottle',
+      'Can',
+      'Case',
+    ];
+    for (final name in names) {
+      await db.insert('units', {
+        'name': name,
+        'created_at': now,
+        'updated_at': now,
+      });
     }
   }
 
@@ -365,12 +416,12 @@ class DBProvider {
           .where((table) => !tableNames.contains(table))
           .toList();
       if (missingTables.isNotEmpty) {
-        throw Exception(
-          'Selected file is not a valid AB POS backup. Missing tables: ${missingTables.join(', ')}',
+        throw InvalidBackupException(
+          'missing tables: ${missingTables.join(', ')}',
         );
       }
     } on DatabaseException catch (error) {
-      throw Exception('Selected file is not a readable SQLite backup. $error');
+      throw InvalidBackupException('$error');
     } finally {
       await validationDb?.close();
     }

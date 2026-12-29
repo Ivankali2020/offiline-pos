@@ -3,6 +3,7 @@ import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/cart_controller.dart';
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/brand_controller.dart';
@@ -14,9 +15,9 @@ import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/supplier_controller.dart';
+import 'package:abpos/controllers/unit_controller.dart';
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
-import 'package:abpos/controllers/order_product_controller.dart';
 
 class AppBindings extends Bindings {
   static Future<void> initServices() async {
@@ -29,11 +30,12 @@ class AppBindings extends Bindings {
     Get.put(ProductController(), permanent: true);
     Get.put(CartController(), permanent: true);
     Get.put(OrderController(), permanent: true);
-    Get.put(OrderProductController(), permanent: true);
     Get.put(SettingsController(), permanent: true);
+    Get.put(CashRegisterController(), permanent: true);
     Get.put(BrandController(), permanent: true);
     Get.put(CategoryController(), permanent: true);
     Get.put(AttributeController(), permanent: true);
+    Get.put(UnitController(), permanent: true);
     Get.put(ExpenseCategoryController(), permanent: true);
     Get.put(ExpenseController(), permanent: true);
     Get.put(PurchaseController(), permanent: true);

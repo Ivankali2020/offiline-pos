@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 class ExpenseCategoryController extends GetxController {
   final ExpenseCategoryRepository _repository = ExpenseCategoryRepository();
   final RxList<ExpenseCategory> categories = <ExpenseCategory>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<ExpenseCategory> get filteredCategories {
@@ -25,8 +26,11 @@ class ExpenseCategoryController extends GetxController {
   }
 
   Future<void> loadCategories() async {
-    final items = await _repository.findAll();
-    categories.assignAll(items);
+    try {
+      categories.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addCategory(ExpenseCategory category) async {

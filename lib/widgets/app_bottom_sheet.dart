@@ -1,104 +1,87 @@
+import 'dart:math';
+
+import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+/// The frame of every sheet: a title that stays in place and content that
+/// scrolls under it.
 class AppBottomSheet extends StatelessWidget {
   const AppBottomSheet({
     super.key,
     required this.title,
     required this.child,
-    this.subtitle,
     this.trailing,
   });
 
   final String title;
-  final String? subtitle;
   final Widget child;
   final Widget? trailing;
 
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
-    String? subtitle,
     Widget? trailing,
     required Widget child,
   }) {
     return Get.bottomSheet<T>(
-      AppBottomSheet(
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
-        child: child,
-      ),
+      AppBottomSheet(title: title, trailing: trailing, child: child),
       isScrollControlled: true,
+      // Keeps the height of the status bar known to [build].
+      ignoreSafeArea: false,
       backgroundColor: Colors.transparent,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final height = MediaQuery.sizeOf(context).height;
+    // What the keyboard and the status bar leave free.
+    final free =
+        height -
+        MediaQuery.viewInsetsOf(context).bottom -
+        MediaQuery.paddingOf(context).top;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: min(height * 0.9, free)),
+      child: Material(
+        color: AppColors.surface,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 52,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: theme.dividerColor.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  AppSpace.lg,
+                  AppSpace.lg,
+                  AppSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(title, style: AppText.title)),
+                    ?trailing,
+                  ],
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            subtitle!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.textTheme.bodyMedium?.color
-                                  ?.withValues(alpha: 0.72),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.lg,
+                    // Room for the floating label of a first text field.
+                    AppSpace.sm,
+                    AppSpace.lg,
+                    AppSpace.lg,
                   ),
-                  ?trailing,
-                ],
+                  child: child,
+                ),
               ),
-              const SizedBox(height: 20),
-              child,
             ],
           ),
         ),

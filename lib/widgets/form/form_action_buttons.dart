@@ -1,9 +1,8 @@
+import 'package:abpos/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// A consistent save/cancel button row for form sheets.
-///
-/// Matches the rounded corner design used across the app.
+/// The cancel and confirm buttons of a form or a question.
 class FormActionButtons extends StatelessWidget {
   final String? cancelLabel;
   final String? confirmLabel;
@@ -31,49 +30,27 @@ class FormActionButtons extends StatelessWidget {
         Expanded(
           child: OutlinedButton(
             onPressed: isLoading ? null : (onCancel ?? () => Get.back()),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: Text(
-              cancelLabel ?? 'cancel'.tr,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+            child: Text(cancelLabel ?? 'cancel'.tr),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildConfirmButton(context),
-        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(child: _buildConfirmButton()),
       ],
     );
   }
 
-  Widget _buildConfirmButton(BuildContext context) {
-    final style = ElevatedButton.styleFrom(
-      minimumSize: const Size(double.infinity, 52),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      elevation: 0,
-      backgroundColor: isDestructive ? Colors.red : null,
-      foregroundColor: isDestructive ? Colors.white : null,
-    );
-
-    final label = Text(
-      confirmLabel ?? 'save'.tr,
-      style: const TextStyle(fontWeight: FontWeight.w800),
-    );
+  Widget _buildConfirmButton() {
+    final style = isDestructive
+        ? ElevatedButton.styleFrom(backgroundColor: AppColors.danger)
+        : null;
+    final label = Text(confirmLabel ?? 'save'.tr);
 
     if (isLoading) {
       return ElevatedButton(
         onPressed: null,
         style: style,
-        child: const SizedBox(
-          width: 20,
-          height: 20,
+        child: const SizedBox.square(
+          dimension: 20,
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
       );
@@ -88,10 +65,6 @@ class FormActionButtons extends StatelessWidget {
       );
     }
 
-    return ElevatedButton(
-      onPressed: onConfirm,
-      style: style,
-      child: label,
-    );
+    return ElevatedButton(onPressed: onConfirm, style: style, child: label);
   }
 }

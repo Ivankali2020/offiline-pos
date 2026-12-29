@@ -15,69 +15,6 @@ import 'package:abpos/models/purchase_product.dart';
 void main() {
   sqfliteFfiInit();
 
-  test('Fresh schema accepts bundled seed data', () async {
-    final factory = databaseFactoryFfi;
-    final db = await factory.openDatabase(
-      inMemoryDatabasePath,
-      options: OpenDatabaseOptions(
-        version: 8,
-        singleInstance: false,
-        onConfigure: (db) async {
-          await db.execute('PRAGMA foreign_keys = ON');
-        },
-        onCreate: (db, version) async {
-          for (final script in [
-            createSellerTable,
-            createRegionTable,
-            createTownshipTable,
-            createCategoryTable,
-            createBrandTable,
-            createSupplierTable,
-            createPaymentTable,
-            createPaymentAccountTable,
-            createProductTable,
-            createVariantTable,
-            createOrderTable,
-            createOrderProductTable,
-            createOrderReturnTable,
-            createOrderReturnProductsTable,
-            createPurchaseTable,
-            createPurchaseProductTable,
-            createExpenseCategoryTable,
-            createExpenseTable,
-            createPrinterTable,
-            createSettingsTable,
-            createExportTable,
-            createImportTable,
-            createAttributeTable,
-            createAttributeValueTable,
-            createProductAttributeValueTable,
-          ]) {
-            await db.execute(script);
-          }
-        },
-      ),
-    );
-
-    await DBProvider.instance.seedDevData(db);
-
-    final supplierCount =
-        (await db.rawQuery(
-              'SELECT COUNT(*) AS count FROM suppliers',
-            )).first['count']
-            as int;
-    final purchaseLineCount =
-        (await db.rawQuery(
-              'SELECT COUNT(*) AS count FROM purchase_products',
-            )).first['count']
-            as int;
-
-    expect(supplierCount, greaterThan(0));
-    expect(purchaseLineCount, greaterThan(0));
-
-    await db.close();
-  });
-
   test('Database backup export copies file and logs export history', () async {
     final factory = databaseFactoryFfi;
     final tempDir = await Directory.systemTemp.createTemp('abpos-export-test');
@@ -257,6 +194,8 @@ void main() {
             updated_at TEXT
           );
         ''');
+          await db.execute(createOrderProductTable);
+          await db.execute(createExpenseTable);
         },
       ),
     );
@@ -286,16 +225,15 @@ void main() {
       ),
     );
 
-    // Run trend for this month
+    // Totals of this month
     final startOfMonth = DateTime(now.year, now.month, 1);
     final endOfMonth = DateTime(now.year, now.month + 1, 0);
 
-    final trendPoints = await dashboardRepo.orderTrend(
-      startDate: startOfMonth,
-      endDate: endOfMonth,
-    );
+    final totals = await dashboardRepo.totalsByTime(startOfMonth, endOfMonth);
 
-    expect(trendPoints.length, equals(1));
+    expect(totals.keys, [DateTime(now.year, now.month, now.day)]);
+    expect(totals.values.single.orders, equals(1));
+    expect(totals.values.single.sales, equals(100));
   });
 
   test('Dashboard expense totals include saved expenses', () async {

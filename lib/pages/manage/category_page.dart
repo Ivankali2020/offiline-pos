@@ -1,353 +1,109 @@
+import 'package:abpos/controllers/category_controller.dart';
+import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/models/category.dart';
+import 'package:abpos/routes/app_routes.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_guide.dart';
+import 'package:abpos/widgets/app_list_tile.dart';
+import 'package:abpos/widgets/app_list_view.dart';
+import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/confirm_delete.dart';
+import 'package:abpos/widgets/form/name_form.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:abpos/controllers/category_controller.dart';
-import 'package:abpos/models/category.dart';
-import 'package:abpos/widgets/app_scaffold.dart';
-import 'package:abpos/widgets/custom_app_bar.dart';
-import 'package:abpos/widgets/form/custom_text_field.dart';
-import 'package:abpos/widgets/form/custom_form_sheet.dart';
-import 'package:abpos/widgets/form/form_action_buttons.dart';
 
-class CategoryPage extends StatefulWidget {
+/// All categories. Opened with `{'isPicker': true}`, tapping one returns it.
+class CategoryPage extends StatelessWidget {
   const CategoryPage({super.key});
 
   @override
-  State<CategoryPage> createState() => _CategoryPageState();
-}
-
-class _CategoryPageState extends State<CategoryPage> {
-  final TextEditingController _searchController = TextEditingController();
-  bool _showSearch = false;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final controller = Get.find<CategoryController>();
-    final bool isPicker = Get.arguments?['isPicker'] ?? false;
+    final arguments = ModalRoute.of(context)?.settings.arguments;
+    final isPicker = arguments is Map && arguments['isPicker'] == true;
 
-    return AppScaffold(
+    return AppPage(
       title: 'categories'.tr,
-      backgroundColor: const Color(0xFFF6F7FB),
-      appBar: CustomAppBar(
-        title: 'categories'.tr,
-        subtitle: 'manage_categories_subtitle'.tr,
-        leadingIcon: isPicker ? LucideIcons.chevronLeft : LucideIcons.menu,
-        onBackPressed: isPicker ? () => Get.back() : null,
-        titleWidget: _showSearch
-            ? _SearchField(
-                controller: _searchController,
-                hintText: 'search_categories'.tr,
-                onChanged: (value) => controller.searchQuery.value = value,
-                onClear: () {
-                  _searchController.clear();
-                  controller.searchQuery.value = '';
-                },
-              )
-            : null,
-        actions: [
-          IconButton(
-            icon: Icon(
-              _showSearch ? LucideIcons.x : LucideIcons.search,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            onPressed: () {
-              setState(() {
-                if (_showSearch) {
-                  _searchController.clear();
-                  controller.searchQuery.value = '';
-                }
-                _showSearch = !_showSearch;
-              });
-            },
-          ),
-        ],
+      search: AppSearch(
+        hint: 'search_categories'.tr,
+        onChanged: (value) => controller.searchQuery.value = value,
       ),
+      actions: [
+        AppGuideButton(
+          title: 'catalog_guide_title'.tr,
+          route: AppRoutes.catalogGuide,
+        ),
+      ],
+      onAdd: () => _edit(context, controller),
       body: Obx(() {
-        final categories = controller.filteredCategories;
-        if (categories.isEmpty) {
-          return Center(child: Text('no_categories_found'.tr));
+        final productCounts = <int, int>{};
+        for (final product in Get.find<ProductController>().products) {
+          final id = product.categoryId;
+          if (id != null) productCounts[id] = (productCounts[id] ?? 0) + 1;
         }
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          itemCount: categories.length,
-          itemBuilder: (context, index) {
-            final category = categories[index];
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: index == categories.length - 1 ? 0 : 12,
+
+        return AppListView(
+          items: controller.filteredCategories.toList(),
+          isLoading: controller.isLoading.value,
+          onRefresh: controller.loadCategories,
+          empty: AppEmptyState(
+            icon: LucideIcons.layers,
+            message: 'no_categories_found'.tr,
+          ),
+          itemBuilder: (category) => AppListTile(
+            title: category.name.trim(),
+            detail: [
+              formatCount('product', productCounts[category.id] ?? 0),
+              category.description?.trim() ?? '',
+            ].where((text) => text.isNotEmpty).join(' · '),
+            onTap: isPicker
+                ? () => Get.back(result: category)
+                : () => _edit(context, controller, category),
+            menu: [
+              AppMenuItem.edit(() => _edit(context, controller, category)),
+              AppMenuItem.delete(
+                () => confirmDelete(
+                  context,
+                  title: 'delete_category'.tr,
+                  name: category.name.trim(),
+                  onConfirm: () => controller.deleteCategory(category.id!),
+                ),
               ),
-              child: _CrudCard(
-                icon: LucideIcons.layers,
-                title: category.name,
-                subtitle: category.description?.trim().isNotEmpty == true
-                    ? category.description!.trim()
-                    : 'no_description_yet'.tr,
-                pickerLabel: isPicker ? 'tap_to_select'.tr : null,
-                onTap: isPicker ? () => Get.back(result: category) : null,
-                onEdit: () => _showCategorySheet(context, category: category),
-                onDelete: () => _confirmDelete(context, category),
-              ),
-            );
-          },
+            ],
+          ),
         );
       }),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showCategorySheet(context),
-        child: const Icon(LucideIcons.plus),
-      ),
     );
   }
 
-  void _showCategorySheet(BuildContext context, {Category? category}) {
-    final controller = Get.find<CategoryController>();
-    final nameController = TextEditingController(text: category?.name);
-    final descriptionController = TextEditingController(
-      text: category?.description,
-    );
-
-    Get.bottomSheet(
-      isScrollControlled: true,
-      CustomFormSheet(
-        title: category == null ? 'add_category'.tr : 'edit_category'.tr,
-        subtitle: 'category_sheet_subtitle'.tr,
-        child: Column(
-          children: [
-            CustomTextField(
-              controller: nameController,
-              label: 'name'.tr,
-              isRequired: true,
-            ),
-            const SizedBox(height: 14),
-            CustomTextField(
-              controller: descriptionController,
-              label: 'description'.tr,
-              maxLines: 3,
-            ),
-            const SizedBox(height: 20),
-            FormActionButtons(
-              onConfirm: () {
-                if (nameController.text.trim().isEmpty) return;
-
-                final newCategory = Category(
-                  id: category?.id,
-                  sellerId: 1,
-                  name: nameController.text.trim(),
-                  description: descriptionController.text.trim(),
-                  isSubCategory: false,
-                );
-
-                if (category == null) {
-                  controller.addCategory(newCategory);
-                } else {
-                  controller.updateCategory(newCategory);
-                }
-                Get.back();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmDelete(BuildContext context, Category category) {
-    final controller = Get.find<CategoryController>();
-    final categoryId = category.id;
-    if (categoryId == null) return;
-
-    Get.bottomSheet(
-      CustomFormSheet(
-        title: 'delete_category'.tr,
-        subtitle: 'delete_category_subtitle'.tr,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('delete_category_confirm'.trParams({'name': category.name})),
-            const SizedBox(height: 20),
-            FormActionButtons(
-              confirmLabel: 'delete'.tr,
-              isDestructive: true,
-              onConfirm: () {
-                controller.deleteCategory(categoryId);
-                Get.back();
-              },
-            ),
-          ],
-        ),
-      ),
+  void _edit(
+    BuildContext context,
+    CategoryController controller, [
+    Category? old,
+  ]) {
+    NameForm.show(
+      context,
+      title: old == null ? 'add_category'.tr : 'edit_category'.tr,
+      name: old?.name.trim(),
+      description: old?.description,
+      onSave: (name, description) {
+        final now = DateTime.now().toIso8601String();
+        final category = Category(
+          id: old?.id,
+          sellerId: old?.sellerId ?? 1,
+          parentId: old?.parentId,
+          name: name,
+          description: description,
+          isSubCategory: old?.isSubCategory ?? false,
+          createdAt: old == null ? now : old.createdAt,
+          updatedAt: now,
+        );
+        return old == null
+            ? controller.addCategory(category)
+            : controller.updateCategory(category);
+      },
     );
   }
 }
-
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    required this.controller,
-    required this.hintText,
-    required this.onChanged,
-    required this.onClear,
-  });
-
-  final TextEditingController controller;
-  final String hintText;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: TextField(
-        controller: controller,
-        style: const TextStyle(color: Colors.black),
-        cursorColor: Colors.black,
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(color: Colors.black.withValues(alpha: 0.6)),
-          filled: true,
-          fillColor: Colors.white,
-          prefixIcon: const Icon(LucideIcons.search, color: Colors.black54),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          contentPadding: const EdgeInsets.symmetric(vertical: 0),
-          suffixIcon: IconButton(
-            icon: const Icon(LucideIcons.x, color: Colors.black54),
-            onPressed: onClear,
-          ),
-        ),
-        onChanged: onChanged,
-      ),
-    );
-  }
-}
-
-class _CrudCard extends StatelessWidget {
-  const _CrudCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onEdit,
-    required this.onDelete,
-    this.onTap,
-    this.pickerLabel,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback? onTap;
-  final String? pickerLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 18,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, size: 18),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        if (pickerLabel != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF111827),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              pickerLabel!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                onPressed: onEdit,
-                icon: const Icon(LucideIcons.pencil, size: 18),
-              ),
-              IconButton(
-                onPressed: onDelete,
-                icon: const Icon(
-                  LucideIcons.trash2,
-                  size: 18,
-                  color: Colors.red,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-

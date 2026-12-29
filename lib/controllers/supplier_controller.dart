@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/data/repositories/supplier_repository.dart';
 import 'package:abpos/models/supplier.dart';
 import 'package:get/get.dart';
@@ -5,6 +6,7 @@ import 'package:get/get.dart';
 class SupplierController extends GetxController {
   final SupplierRepository _repository = SupplierRepository();
   final RxList<Supplier> suppliers = <Supplier>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<Supplier> get filteredSuppliers {
@@ -29,8 +31,11 @@ class SupplierController extends GetxController {
   }
 
   Future<void> loadSuppliers() async {
-    final items = await _repository.findAll();
-    suppliers.assignAll(items);
+    try {
+      suppliers.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addSupplier(Supplier supplier) async {
@@ -41,6 +46,8 @@ class SupplierController extends GetxController {
   Future<void> updateSupplier(Supplier supplier) async {
     await _repository.update(supplier);
     await loadSuppliers();
+    // Purchases show the name of their supplier.
+    await Get.find<PurchaseController>().loadPurchases();
   }
 
   Future<void> deleteSupplier(int id) async {

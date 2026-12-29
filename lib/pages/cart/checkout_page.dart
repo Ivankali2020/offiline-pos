@@ -3,19 +3,26 @@ import 'dart:io';
 import 'package:abpos/controllers/cart_controller.dart';
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
+import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/payment.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/routes/app_routes.dart';
+import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
-import 'package:abpos/widgets/app_scaffold.dart';
-import 'package:abpos/widgets/custom_app_bar.dart';
+import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_page.dart';
+import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/form/custom_nav_selector.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+/// Payment and optional details of a sale. Only the received amount is needed.
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
 
@@ -24,800 +31,484 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  final CartController controller = Get.find<CartController>();
-  final OrderController orderController = Get.find<OrderController>();
-  final PaymentController paymentController = Get.find<PaymentController>();
-  final NumberFormat _currencyFormat = NumberFormat('#,##0', 'en_US');
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final ImagePicker _imagePicker = ImagePicker();
+  final _cart = Get.find<CartController>();
+  final _orders = Get.find<OrderController>();
+  final _payments = Get.find<PaymentController>();
+  final _formKey = GlobalKey<FormState>();
 
-  late TextEditingController _shippingController;
-  late TextEditingController _receivedController;
-  late TextEditingController _discountController;
-  late TextEditingController _noteController;
+  late final _received = _numberField(_cart.receivedAmount);
+  late final _discount = _numberField(_cart.discountValue);
+  late final _delivery = _numberField(_cart.deliveryFees);
+  late final _tax = _taxField(_cart);
+  late final _name = _textField(_cart.customerName);
+  late final _phone = _textField(_cart.customerPhone);
+  late final _note = _textField(_cart.note);
+  late final Worker _paymentWorker;
+
+  bool _isSaving = false;
+
+  /// Text fields write to the cart, so leaving the page loses nothing.
+  static TextEditingController _textField(RxString value) {
+    final field = TextEditingController(text: value.value);
+    return field..addListener(() => value.value = field.text);
+  }
+
+  static TextEditingController _numberField(RxDouble value) {
+    final field = TextEditingController(
+      text: value.value == 0 ? '' : value.value.toStringAsFixed(0),
+    );
+    return field..addListener(
+      () => value.value = double.tryParse(field.text.trim()) ?? 0,
+    );
+  }
+
+  /// Starts with the default of the settings.
+  static TextEditingController _taxField(CartController cart) {
+    final rate = cart.taxRate;
+    final field = TextEditingController(
+      text: rate == 0 ? '' : formatForInput(rate),
+    );
+    return field..addListener(
+      () => cart.customTaxRate.value = double.tryParse(field.text.trim()) ?? 0,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _shippingController = TextEditingController(
-      text: controller.deliveryFees.value.toStringAsFixed(0),
-    );
-    _receivedController = TextEditingController(
-      text: controller.receivedAmount.value > 0
-          ? controller.receivedAmount.value.toStringAsFixed(0)
-          : '',
-    );
-    _discountController = TextEditingController(
-      text: controller.discountValue.value.toStringAsFixed(0),
-    );
-    _noteController = TextEditingController(text: controller.note.value);
-
-    _shippingController.addListener(() {
-      controller.deliveryFees.value =
-          double.tryParse(_shippingController.text.trim()) ?? 0.0;
-    });
-    _receivedController.addListener(() {
-      controller.receivedAmount.value =
-          double.tryParse(_receivedController.text.trim()) ?? 0.0;
-    });
-    _discountController.addListener(() {
-      controller.discountValue.value =
-          double.tryParse(_discountController.text.trim()) ?? 0.0;
-    });
-    _noteController.addListener(() {
-      controller.note.value = _noteController.text;
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _ensurePaymentSelection();
-    });
+    _paymentWorker = everAll([
+      _payments.payments,
+      _payments.accounts,
+    ], (_) => _checkPayment());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPayment());
   }
 
   @override
   void dispose() {
-    _shippingController.dispose();
-    _receivedController.dispose();
-    _discountController.dispose();
-    _noteController.dispose();
+    _paymentWorker.dispose();
+    for (final field in [
+      _received,
+      _discount,
+      _delivery,
+      _tax,
+      _name,
+      _phone,
+      _note,
+    ]) {
+      field.dispose();
+    }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pageBackground = Color.alphaBlend(
-      theme.colorScheme.primary.withValues(alpha: 0.04),
-      theme.colorScheme.surface,
+  Payment? get _selectedPayment => _payments.publishedPayments.firstWhereOrNull(
+    (payment) => payment.id == _cart.selectedPaymentId.value,
+  );
+
+  /// Makes sure the selected payment and account still exist.
+  void _checkPayment() {
+    final payment = _selectedPayment ?? _payments.cash;
+    if (payment == null) return;
+
+    final accounts = _payments.accountsForPayment(payment.id);
+    final isKnown = accounts.any(
+      (account) => account.id == _cart.selectedPaymentAccountId.value,
     );
-
-    return AppScaffold(
-      title: 'checkout'.tr,
-      includeDrawer: false,
-      backgroundColor: pageBackground,
-      appBar: CustomAppBar(
-        title: 'checkout'.tr,
-        subtitle: 'checkout_subtitle'.tr,
-        actions: [
-          IconButton(
-            onPressed: () => Get.toNamed(AppRoutes.payments),
-            icon: Icon(
-              Icons.account_balance_wallet_outlined,
-              color: theme.colorScheme.primary,
-            ),
-            tooltip: 'Payments',
-          ),
-        ],
-      ),
-      bottomNavigationBar: Obx(
-        () => AppBottomActionBar(
-          summaryLabel: 'total'.tr,
-          summaryValue: 'MMK ${_currencyFormat.format(controller.totalAmount)}',
-          summaryValueColor: theme.colorScheme.primary,
-          actionLabel: 'complete_sale'.tr,
-          actionIcon: LucideIcons.badgeCheck,
-          onPressed: _completeSale,
-        ),
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-
-              _CheckoutSectionCard(
-                title: 'payment_setup'.tr,
-                icon: Icons.account_balance_wallet_outlined,
-                child: Column(
-                  children: [
-                    _CompactPaymentSelector(
-                      selectedPaymentId: controller.selectedPaymentId,
-                      selectedPaymentAccountId:
-                          controller.selectedPaymentAccountId,
-                      onManagePayments: () => Get.toNamed(AppRoutes.payments),
-                      onSelectPayment: (payment) {
-                        controller.selectPayment(payment.id ?? 0);
-                        final accounts = paymentController.accountsForPayment(
-                          payment.id,
-                        );
-                        if (accounts.length == 1) {
-                          controller.selectPaymentAccount(accounts.first.id);
-                        }
-                      },
-                      onSelectAccount: controller.selectPaymentAccount,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomTextField(
-                            label: 'shipping_fees'.tr,
-                            controller: _shippingController,
-                            keyboardType: TextInputType.number,
-                            suffixIcon: const Icon(LucideIcons.truck, size: 18),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: CustomTextField(
-                            label: 'received_amount'.tr,
-                            controller: _receivedController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            isRequired: true,
-                            validator: (value) {
-                              final amount = double.tryParse(
-                                (value ?? '').trim(),
-                              );
-                              if (amount == null || amount <= 0) {
-                                return 'received_amount_error'.tr;
-                              }
-                              if (amount < controller.totalAmount) {
-                                return 'received_amount_min_error'.tr;
-                              }
-                              return null;
-                            },
-                            suffixIcon: const Icon(
-                              LucideIcons.banknote,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _QuickAmountChips(
-                      totalAmount: controller.totalAmount,
-                      currencyFormat: _currencyFormat,
-                      onSelectAmount: (amount) {
-                        _receivedController.text = amount.toStringAsFixed(0);
-                        controller.receivedAmount.value = amount;
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                   
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CustomTextField(
-                            label: 'discount'.tr,
-                            controller: _discountController,
-                            keyboardType: TextInputType.number,
-                            suffixIcon: const Icon(
-                              LucideIcons.percent,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Obx(
-                          () => Container(
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.06,
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: ToggleButtons(
-                              isSelected: [
-                                !controller.isPercentageDiscount.value,
-                                controller.isPercentageDiscount.value,
-                              ],
-                              onPressed: (index) =>
-                                  controller.isPercentageDiscount.value =
-                                      index == 1,
-                              borderRadius: BorderRadius.circular(12),
-                              constraints: const BoxConstraints(
-                                minHeight: 48,
-                                minWidth: 52,
-                              ),
-                              children: const [
-                                Text(
-                                  'Ks',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                Text(
-                                  '%',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                     _QuickDiscountChips(
-                      onApplyPercent: (value) {
-                        controller.isPercentageDiscount.value = true;
-                        controller.discountValue.value = value.toDouble();
-                        _discountController.text = value.toString();
-                      },
-                      onApplyFlat: (value) {
-                        controller.isPercentageDiscount.value = false;
-                        controller.discountValue.value = value.toDouble();
-                        _discountController.text = value.toString();
-                      },
-                      onClear: () {
-                        controller.discountValue.value = 0;
-                        _discountController.text = '0';
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Obx(() {
-                final due = controller.dueAmount;
-                final isOverpaid = due < 0;
-                final label = isOverpaid ? 'change_amount'.tr : 'due_amount'.tr;
-                final amount = isOverpaid ? -due : due;
-                final color = isOverpaid
-                    ? Colors.green.shade700
-                    : (due > 0
-                          ? Colors.orange.shade800
-                          : Colors.green.shade700);
-
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 18,
-                    horizontal: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: color.withValues(alpha: 0.20)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'payment_status'.tr,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: color.withValues(alpha: 0.92),
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: color,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        'Ks ${_currencyFormat.format(amount)}',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: color,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-              const SizedBox(height: 16),
-              _CheckoutSectionCard(
-                title: 'order_summary'.tr,
-                icon: Icons.receipt_long_rounded,
-                child: Column(
-                  children: [
-                    _buildSummaryRow('subtotal'.tr, controller.subTotal),
-                    Obx(
-                      () => _buildSummaryRow(
-                        'discount'.tr,
-                        -controller.discountAmount,
-                        color: Colors.red.shade600,
-                      ),
-                    ),
-                    _buildSummaryRow('tax'.tr, controller.taxAmount),
-                    Obx(
-                      () => _buildSummaryRow(
-                        'shipping_fees'.tr,
-                        controller.deliveryFees.value,
-                      ),
-                    ),
-                    const Divider(height: 24),
-                    Obx(
-                      () => _buildSummaryRow(
-                        'total'.tr,
-                        controller.totalAmount,
-                        isBold: true,
-                        fontSize: 18,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _CheckoutSectionCard(
-                title: 'payment_proof'.tr,
-                icon: Icons.image_outlined,
-                child: Obx(
-                  () => _PaymentImageSection(
-                    imagePath: controller.paymentImagePath.value,
-                    onPickFromGallery: () =>
-                        _pickPaymentImage(ImageSource.gallery),
-                    onPickFromCamera: () =>
-                        _pickPaymentImage(ImageSource.camera),
-                    onRemove: () => controller.setPaymentImagePath(null),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              _CheckoutSectionCard(
-                title: 'additional_note'.tr,
-                icon: Icons.sticky_note_2_outlined,
-                child: CustomTextField(
-                  label: 'note'.tr,
-                  maxLines: 2,
-                  controller: _noteController,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (payment.id != _cart.selectedPaymentId.value || !isKnown) {
+      _selectPayment(payment);
+    }
   }
 
-  Future<void> _pickPaymentImage(ImageSource source) async {
-    final file = await _imagePicker.pickImage(
+  void _selectPayment(Payment payment) {
+    _cart.selectPayment(payment.id ?? 0);
+    final accounts = _payments.accountsForPayment(payment.id);
+    if (accounts.length == 1) _cart.selectPaymentAccount(accounts.first.id);
+  }
+
+  Future<void> _pickSaleDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _cart.saleDate.value ?? now,
+      firstDate: DateTime(2020),
+      lastDate: now,
+    );
+    if (picked == null) return;
+
+    // An older sale keeps the current time, so sales of one day stay in order.
+    _cart.saleDate.value = DateUtils.isSameDay(picked, now)
+        ? null
+        : DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            now.hour,
+            now.minute,
+            now.second,
+          );
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final file = await ImagePicker().pickImage(
       source: source,
       imageQuality: 85,
       maxWidth: 1600,
     );
-    if (file == null) return;
-    controller.setPaymentImagePath(file.path);
-  }
-
-  void _ensurePaymentSelection() {
-    final published = paymentController.publishedPayments;
-    if (published.isEmpty) return;
-
-    final selected = published.any(
-      (payment) => payment.id == controller.selectedPaymentId.value,
-    );
-    if (!selected) {
-      controller.selectPayment(published.first.id ?? 0);
-      final accounts = paymentController.accountsForPayment(published.first.id);
-      if (accounts.length == 1) {
-        controller.selectPaymentAccount(accounts.first.id);
-      }
-    }
+    if (file != null) _cart.setPaymentImagePath(file.path);
   }
 
   Future<void> _completeSale() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
 
-    final publishedPayments = paymentController.publishedPayments;
-    if (publishedPayments.isEmpty) {
-      Get.snackbar(
-        'payment_required'.tr,
-        'create_payment_first'.tr,
-      );
+    final payment = _selectedPayment;
+    if (payment == null) {
+      Get.snackbar('payment_required'.tr, 'choose_payment_error'.tr);
       return;
     }
-
-    final selectedPayment = _findSelectedPayment(publishedPayments);
-    if (selectedPayment == null) {
-      Get.snackbar(
-        'payment_required'.tr,
-        'choose_payment_error'.tr,
-      );
-      return;
-    }
-
-    final selectedAccounts = paymentController.accountsForPayment(
-      selectedPayment.id,
-    );
-    if (selectedAccounts.isNotEmpty &&
-        controller.selectedPaymentAccountId.value == null) {
+    if (_payments.accountsForPayment(payment.id).isNotEmpty &&
+        _cart.selectedPaymentAccountId.value == null) {
       Get.snackbar(
         'account_required'.tr,
-        'choose_payment_account'.tr.replaceAll('@name', selectedPayment.name),
+        'choose_payment_account'.tr.replaceAll('@name', payment.label),
       );
       return;
     }
 
-    final receivedAmount =
-        double.tryParse(_receivedController.text.trim()) ?? 0;
-    if (receivedAmount <= 0) {
-      Get.snackbar(
-        'received_amount_required'.tr,
-        'received_amount_error'.tr,
+    // A second tap must not save the sale again.
+    setState(() => _isSaving = true);
+    try {
+      final order = await _orders.checkout(
+        _cart.items.toList(),
+        customerName: _cart.customerName.value,
+        customerPhone: _cart.customerPhone.value,
+        subTotal: _cart.subTotal,
+        deliveryFees: _cart.deliveryFees.value,
+        totalPrice: _cart.totalAmount,
+        tax: _cart.taxRate,
+        taxPrice: _cart.taxAmount,
+        givenAmount: _cart.receivedAmount.value,
+        changeAmount: _cart.dueAmount < 0 ? -_cart.dueAmount : 0,
+        paymentId: payment.id!,
+        paymentAccountId: _cart.selectedPaymentAccountId.value,
+        note: _cart.note.value,
+        imagePath: _cart.paymentImagePath.value,
+        saleDate: _cart.saleDate.value,
       );
-      return;
+      _cart.clearCart();
+      Get.off(() => OrderDetailPage(order: order));
+      Get.snackbar('success'.tr, 'order_completed'.tr);
+    } on StockChangedException {
+      await Get.find<ProductController>().loadProducts();
+      Get.snackbar('error'.tr, 'stock_changed'.tr);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
-    if (receivedAmount < controller.totalAmount) {
-      Get.snackbar(
-        'invalid_received_amount'.tr,
-        'received_amount_min_error'.tr,
-      );
-      return;
-    }
+  }
 
-    final savedOrder = await orderController.checkout(
-      controller.items.toList(),
-      customerName: controller.customerName.value,
-      customerPhone: controller.customerPhone.value,
-      subTotal: controller.subTotal,
-      deliveryFees: controller.deliveryFees.value,
-      totalPrice: controller.totalAmount,
-      tax: controller.taxRate,
-      taxPrice: controller.taxAmount,
-      givenAmount: controller.receivedAmount.value,
-      changeAmount: controller.dueAmount < 0 ? -controller.dueAmount : 0,
-      paymentId: controller.selectedPaymentId.value,
-      paymentAccountId: controller.selectedPaymentAccountId.value,
-      note: controller.note.value,
-      imagePath: controller.paymentImagePath.value,
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: AppSpace.sm);
+
+    return AppPage(
+      title: 'checkout'.tr,
+      summary: Obx(
+        () => AppSummary([formatCount('item', _cart.totalQuantity)]),
+      ),
+      bottomBar: Obx(
+        () => AppBottomActionBar(
+          summaryLabel: 'total'.tr,
+          summaryValue: formatMoney(_cart.totalAmount),
+          actionLabel: 'complete_sale'.tr,
+          onPressed: _isSaving || _cart.items.isEmpty ? null : _completeSale,
+        ),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          children: [
+            _buildPayment(),
+            gap,
+            _buildDiscount(),
+            gap,
+            _buildCustomer(),
+            gap,
+            _buildNote(),
+            gap,
+            _buildTotals(),
+          ],
+        ),
+      ),
     );
-
-    controller.clearCart();
-    Get.snackbar('success'.tr, 'order_completed'.tr);
-    Get.off(() => OrderDetailPage(order: savedOrder));
   }
 
-  Payment? _findSelectedPayment(List<Payment> publishedPayments) {
-    for (final payment in publishedPayments) {
-      if (payment.id == controller.selectedPaymentId.value) {
-        return payment;
-      }
-    }
-    return null;
-  }
-
-  Widget _buildSummaryRow(
-    String label,
-    double value, {
-    bool isBold = false,
-    double fontSize = 14,
-    Color? color,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildPayment() {
+    return AppSection(
+      title: 'payment_method'.tr,
+      trailing: IconButton(
+        tooltip: 'manage'.tr,
+        icon: const Icon(LucideIcons.settings2, size: 18),
+        onPressed: () => Get.toNamed(AppRoutes.payments),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          Obx(() {
+            final payments = _payments.publishedPayments;
+            if (payments.isEmpty) {
+              return AppEmptyState(
+                icon: LucideIcons.wallet,
+                message: 'no_payment_methods'.tr,
+                actionLabel: 'open_payments'.tr,
+                onAction: () => Get.toNamed(AppRoutes.payments),
+              );
+            }
+            return _ChoiceRow(
+              options: {
+                for (final payment in payments)
+                  payment.label: (
+                    isSelected: payment.id == _cart.selectedPaymentId.value,
+                    onTap: () => _selectPayment(payment),
+                  ),
+              },
+            );
+          }),
+          Obx(() {
+            final accounts = _payments.accountsForPayment(
+              _cart.selectedPaymentId.value,
+            );
+            if (accounts.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: _ChoiceRow(
+                options: {
+                  for (final account in accounts)
+                    '${account.name} · ${account.number}': (
+                      isSelected:
+                          account.id == _cart.selectedPaymentAccountId.value,
+                      onTap: () => _cart.selectPaymentAccount(account.id),
+                    ),
+                },
+              ),
+            );
+          }),
+          const SizedBox(height: AppSpace.lg),
+          CustomTextField(
+            label: 'received_amount'.tr,
+            controller: _received,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            isRequired: true,
+            validator: (value) {
+              final amount = double.tryParse((value ?? '').trim()) ?? 0;
+              if (amount <= 0) return 'received_amount_error'.tr;
+              if (amount < _cart.totalAmount) {
+                return 'received_amount_min_error'.tr;
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Obx(
+            () => Wrap(
+              spacing: AppSpace.sm,
+              children: [
+                for (final amount in _quickAmounts(_cart.totalAmount))
+                  ActionChip(
+                    label: Text(formatMoney(amount)),
+                    onPressed: () => _received.text = amount.toStringAsFixed(0),
+                  ),
+              ],
             ),
           ),
-          Text(
-            'MMK ${_currencyFormat.format(value)}',
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-              color: color,
-            ),
-          ),
+          Obx(() {
+            final due = _cart.dueAmount;
+            if (_cart.receivedAmount.value == 0) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: _AmountRow(
+                label: due > 0 ? 'due_amount'.tr : 'change_amount'.tr,
+                amount: due.abs(),
+                color: due > 0 ? AppColors.warning : AppColors.success,
+              ),
+            );
+          }),
         ],
       ),
     );
   }
-}
 
+  /// The exact total, then the next round amounts a customer may hand over.
+  static List<double> _quickAmounts(double total) {
+    if (total <= 0) return const [];
+    return {
+      total,
+      for (final step in [1000, 5000, 10000])
+        (total / step).ceil() * step * 1.0,
+    }.toList()..sort();
+  }
 
-class _CheckoutSectionCard extends StatelessWidget {
-  const _CheckoutSectionCard({
-    required this.title,
-    required this.icon,
-    required this.child,
-  });
-
-  final String title;
-  final IconData icon;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.10)),
-      ),
+  Widget _buildDiscount() {
+    return AppSection(
+      title: _cart.usesTax
+          ? 'discount_tax_delivery'.tr
+          : 'discount_delivery'.tr,
+      isCollapsible: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
+              Expanded(
+                child: CustomTextField(
+                  label: 'discount'.tr,
+                  controller: _discount,
+                  keyboardType: TextInputType.number,
                 ),
-                child: Icon(icon, color: theme.colorScheme.primary, size: 18),
               ),
-              const SizedBox(width: 10),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+              const SizedBox(width: AppSpace.sm),
+              Obx(
+                () => SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: false, label: Text(currencySymbol())),
+                    const ButtonSegment(value: true, label: Text('%')),
+                  ],
+                  selected: {_cart.isPercentageDiscount.value},
+                  onSelectionChanged: (value) =>
+                      _cart.isPercentageDiscount.value = value.first,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          child,
+          if (_cart.usesTax) ...[
+            const SizedBox(height: AppSpace.lg),
+            CustomTextField(
+              label: 'tax_rate'.tr,
+              controller: _tax,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: optionalPercent,
+            ),
+          ],
+          const SizedBox(height: AppSpace.lg),
+          CustomTextField(
+            label: 'shipping_fees'.tr,
+            controller: _delivery,
+            keyboardType: TextInputType.number,
+          ),
         ],
       ),
     );
   }
-}
 
-class _CompactPaymentSelector extends StatelessWidget {
-  const _CompactPaymentSelector({
-    required this.selectedPaymentId,
-    required this.selectedPaymentAccountId,
-    required this.onManagePayments,
-    required this.onSelectPayment,
-    required this.onSelectAccount,
-  });
-
-  final RxInt selectedPaymentId;
-  final RxnInt selectedPaymentAccountId;
-  final VoidCallback onManagePayments;
-  final ValueChanged<Payment> onSelectPayment;
-  final ValueChanged<int?> onSelectAccount;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final paymentController = Get.find<PaymentController>();
-
-    return Obx(() {
-      final payments = paymentController.publishedPayments;
-      final selectedAccounts = paymentController.accountsForPayment(
-        selectedPaymentId.value,
-      );
-
-      if (payments.isEmpty) {
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: theme.colorScheme.primary.withValues(alpha: 0.08),
+  Widget _buildCustomer() {
+    return AppSection(
+      title: 'customer_and_date'.tr,
+      isCollapsible: true,
+      child: Column(
+        children: [
+          CustomTextField(label: 'customer_name'.tr, controller: _name),
+          const SizedBox(height: AppSpace.lg),
+          CustomTextField(
+            label: 'customer_phone'.tr,
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          Obx(
+            () => CustomNavSelector(
+              label: 'date'.tr,
+              value: formatDate(_cart.saleDate.value ?? DateTime.now()),
+              onTap: _pickSaleDate,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNote() {
+    return AppSection(
+      title: 'note_and_photo'.tr,
+      isCollapsible: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CustomTextField(label: 'note'.tr, controller: _note, maxLines: 2),
+          const SizedBox(height: AppSpace.lg),
+          Text('payment_proof'.tr, style: AppText.detail),
+          const SizedBox(height: AppSpace.sm),
+          Obx(() {
+            final path = _cart.paymentImagePath.value;
+            if (path != null) {
+              return Stack(
+                alignment: Alignment.topRight,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'no_payment_methods'.tr,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    child: Image.file(
+                      File(path),
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  TextButton(
-                    onPressed: onManagePayments,
-                    child: Text('open_payments'.tr),
+                  IconButton.filled(
+                    tooltip: 'remove'.tr,
+                    icon: const Icon(LucideIcons.x, size: 18),
+                    onPressed: () => _cart.setPaymentImagePath(null),
                   ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'create_payment_first'.tr,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.textTheme.bodySmall?.color?.withValues(
-                    alpha: 0.72,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      final hasSelectedPayment = payments.any(
-        (payment) => payment.id == selectedPaymentId.value,
-      );
-      if (!hasSelectedPayment) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          onSelectPayment(payments.first);
-          final accounts = paymentController.accountsForPayment(
-            payments.first.id,
-          );
-          if (accounts.length == 1) {
-            onSelectAccount(accounts.first.id);
-          }
-        });
-      }
-
-      final hasSelectedAccount = selectedAccounts.any(
-        (account) => account.id == selectedPaymentAccountId.value,
-      );
-      if (!hasSelectedAccount && selectedPaymentAccountId.value != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          onSelectAccount(null);
-        });
-      }
-
-      return Container(
-        margin: EdgeInsets.only(bottom: 16),
-        // padding: const EdgeInsets.all(12),
-        // decoration: BoxDecoration(
-        //   color: theme.colorScheme.primary.withValues(alpha: 0.05),
-        //   borderRadius: BorderRadius.circular(16),
-        //   border: Border.all(
-        //     color: theme.colorScheme.primary.withValues(alpha: 0.08),
-        //   ),
-        // ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+              );
+            }
+            return Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'payment_and_account'.tr,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(LucideIcons.camera, size: 18),
+                    label: Text('camera'.tr),
+                    onPressed: () => _pickPhoto(ImageSource.camera),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: onManagePayments,
-                  icon: const Icon(LucideIcons.settings2, size: 16),
-                  label: Text('manage'.tr),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(LucideIcons.image, size: 18),
+                    label: Text('gallery'.tr),
+                    onPressed: () => _pickPhoto(ImageSource.gallery),
+                  ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: payments.map((payment) {
-                return _ChoiceChip(
-                  label: payment.name,
-                  icon: Icons.payments_outlined,
-                  selected: selectedPaymentId.value == payment.id,
-                  onTap: () => onSelectPayment(payment),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            if (selectedAccounts.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  'no_account_linked_warning'.tr,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.textTheme.bodySmall?.color?.withValues(
-                      alpha: 0.74,
-                    ),
-                  ),
-                ),
-              )
-            else ...[
-              Text(
-                'select_account'.tr,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.textTheme.bodySmall?.color?.withValues(
-                    alpha: 0.72,
-                  ),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: selectedAccounts.map((account) {
-                  return _ChoiceChip(
-                    label: '${account.name} - ${account.number}',
-                    icon: Icons.account_balance_outlined,
-                    selected: selectedPaymentAccountId.value == account.id,
-                    onTap: () => onSelectAccount(account.id),
-                  );
-                }).toList(),
-              ),
-            ],
-          ],
-        ),
-      );
-    });
+            );
+          }),
+        ],
+      ),
+    );
   }
-}
 
-class _ChoiceChip extends StatelessWidget {
-  const _ChoiceChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? theme.colorScheme.primary : Colors.white,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? theme.colorScheme.primary
-                : theme.dividerColor.withValues(alpha: 0.15),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildTotals() {
+    return AppSection(
+      title: 'order_summary'.tr,
+      child: Obx(
+        () => Column(
           children: [
-            Icon(
-              icon,
-              size: 16,
-              color: selected ? Colors.white : theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : null,
+            _AmountRow(label: 'subtotal'.tr, amount: _cart.subTotal),
+            if (_cart.discountAmount != 0)
+              _AmountRow(label: 'discount'.tr, amount: -_cart.discountAmount),
+            if (_cart.taxAmount != 0)
+              _AmountRow(
+                label: formatTaxLabel(_cart.taxRate),
+                amount: _cart.taxAmount,
               ),
+            if (_cart.deliveryFees.value != 0)
+              _AmountRow(
+                label: 'shipping_fees'.tr,
+                amount: _cart.deliveryFees.value,
+              ),
+            const Divider(height: AppSpace.lg),
+            _AmountRow(
+              label: 'total'.tr,
+              amount: _cart.totalAmount,
+              color: AppColors.text,
             ),
           ],
         ),
@@ -826,221 +517,52 @@ class _ChoiceChip extends StatelessWidget {
   }
 }
 
-class _QuickAmountChips extends StatelessWidget {
-  const _QuickAmountChips({
-    required this.totalAmount,
-    required this.currencyFormat,
-    required this.onSelectAmount,
-  });
+typedef _Choice = ({bool isSelected, VoidCallback onTap});
 
-  final double totalAmount;
-  final NumberFormat currencyFormat;
-  final ValueChanged<double> onSelectAmount;
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({required this.options});
+
+  final Map<String, _Choice> options;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (totalAmount <= 0) {
-      return const SizedBox.shrink();
-    }
-
-    final suggestions = <double>{totalAmount};
-    final next1000 = (totalAmount / 1000).ceil() * 1000.0;
-    if (next1000 > totalAmount) suggestions.add(next1000);
-    final next5000 = (totalAmount / 5000).ceil() * 5000.0;
-    if (next5000 > totalAmount) suggestions.add(next5000);
-    final next10000 = (totalAmount / 10000).ceil() * 10000.0;
-    if (next10000 > totalAmount) suggestions.add(next10000);
-
-    final list = suggestions.toList()..sort();
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: list.map((amount) {
-          return ActionChip(
-            label: Text('Ks ${currencyFormat.format(amount)}'),
-            onPressed: () => onSelectAmount(amount),
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-            side: BorderSide(
-              color: theme.colorScheme.primary.withValues(alpha: 0.12),
-            ),
-            labelStyle: TextStyle(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-class _PaymentImageSection extends StatelessWidget {
-  const _PaymentImageSection({
-    required this.imagePath,
-    required this.onPickFromGallery,
-    required this.onPickFromCamera,
-    required this.onRemove,
-  });
-
-  final String? imagePath;
-  final VoidCallback onPickFromGallery;
-  final VoidCallback onPickFromCamera;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      spacing: AppSpace.sm,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            OutlinedButton.icon(
-              onPressed: onPickFromGallery,
-              icon: const Icon(Icons.photo_library_outlined, size: 18),
-              label: Text('gallery'.tr),
-            ),
-            OutlinedButton.icon(
-              onPressed: onPickFromCamera,
-              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-              label: Text('camera'.tr),
-            ),
-            if (imagePath != null)
-              TextButton.icon(
-                onPressed: onRemove,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: Text('remove'.tr),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (imagePath == null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: theme.colorScheme.primary.withValues(alpha: 0.08),
-              ),
-            ),
-            child: Text(
-                'payment_slip_optional_hint'.tr,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.textTheme.bodySmall?.color?.withValues(
-                  alpha: 0.76,
-                ),
-              ),
-            ),
-          )
-        else
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.file(
-                    File(imagePath!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        alignment: Alignment.center,
-                        child: Text('preview_unavailable'.tr),
-                      );
-                    },
-                  ),
-                  Positioned(
-                    right: 10,
-                    top: 10,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: IconButton(
-                        onPressed: onRemove,
-                        icon: const Icon(Icons.close, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        for (final MapEntry(key: label, value: choice) in options.entries)
+          ChoiceChip(
+            label: Text(label),
+            selected: choice.isSelected,
+            onSelected: (_) => choice.onTap(),
           ),
       ],
     );
   }
 }
 
-class _QuickDiscountChips extends StatelessWidget {
-  const _QuickDiscountChips({
-    required this.onApplyPercent,
-    required this.onApplyFlat,
-    required this.onClear,
-  });
+/// A label and an amount. With a [color] the amount stands out.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({required this.label, required this.amount, this.color});
 
-  final ValueChanged<int> onApplyPercent;
-  final ValueChanged<int> onApplyFlat;
-  final VoidCallback onClear;
+  final String label;
+  final double amount;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
         children: [
-          _DiscountChip(label: '5%', onTap: () => onApplyPercent(5)),
-          _DiscountChip(label: '10%', onTap: () => onApplyPercent(10)),
-          _DiscountChip(label: '15%', onTap: () => onApplyPercent(15)),
-          _DiscountChip(label: '500 Ks', onTap: () => onApplyFlat(500)),
-          _DiscountChip(label: '1000 Ks', onTap: () => onApplyFlat(1000)),
-          ActionChip(
-            avatar: const Icon(Icons.restart_alt_rounded, size: 16),
-            label: Text('clear'.tr),
-            onPressed: onClear,
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+          Expanded(child: Text(label, style: AppText.body)),
+          Text(
+            formatMoney(amount),
+            style: color == null
+                ? AppText.body
+                : AppText.strong.copyWith(color: color),
           ),
         ],
       ),
     );
   }
 }
-
-class _DiscountChip extends StatelessWidget {
-  const _DiscountChip({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ActionChip(
-      label: Text(label),
-      onPressed: onTap,
-      backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-      side: BorderSide(
-        color: theme.colorScheme.primary.withValues(alpha: 0.12),
-      ),
-      labelStyle: TextStyle(
-        color: theme.colorScheme.primary,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-}
-

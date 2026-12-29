@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:abpos/models/receipt_paper.dart';
 import 'package:barcode_widget/barcode_widget.dart' as bw;
 import 'package:flutter/material.dart';
 
@@ -7,6 +10,9 @@ class ReceiptItem {
   final String? variant;
   final String? attributeSummary;
   final int quantity;
+
+  /// What [quantity] counts, or null for a product without units.
+  final String? unit;
   final double unitPrice;
   final double lineTotal;
 
@@ -15,13 +21,17 @@ class ReceiptItem {
     this.variant,
     this.attributeSummary,
     required this.quantity,
+    this.unit,
     required this.unitPrice,
     required this.lineTotal,
   });
+
+  /// `2`, or `2 Strip` for a product with units.
+  String get quantityLabel => [quantity, ?unit].join(' ');
 }
 
-/// A stateless widget that renders a receipt layout at exactly 576 logical
-/// pixels wide — the native dot-width of an 80 mm thermal printer at 203 DPI.
+/// A stateless widget that renders a receipt layout with one logical pixel for
+/// each dot of the printer: 576 wide on 80 mm paper and 384 on 58 mm.
 ///
 /// **Design rules enforced:**
 /// - Background: `Colors.white` — no transparency, no grey.
@@ -34,12 +44,12 @@ class ReceiptItem {
 class ThermalReceiptWidget extends StatelessWidget {
   const ThermalReceiptWidget({
     super.key,
+    required this.paper,
     required this.storeName,
     required this.receiptHeader,
     required this.receiptFooter,
     required this.receiptPhone,
     required this.receiptAddress,
-    required this.currencyCode,
     required this.invoiceNumber,
     required this.status,
     required this.customerName,
@@ -48,6 +58,7 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.dateFormatted,
     required this.items,
     required this.subTotal,
+    this.discount,
     required this.deliveryFees,
     required this.taxLabel,
     required this.taxPrice,
@@ -63,6 +74,7 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.labelItems,
     required this.labelNoItems,
     required this.labelSubtotal,
+    this.labelDiscount = '',
     required this.labelDelivery,
     required this.labelTotal,
     required this.labelPaid,
@@ -72,12 +84,12 @@ class ThermalReceiptWidget extends StatelessWidget {
     required this.labelThankYou,
   });
 
+  final ReceiptPaper paper;
   final String storeName;
   final String receiptHeader;
   final String receiptFooter;
   final String receiptPhone;
   final String receiptAddress;
-  final String currencyCode;
   final String invoiceNumber;
   final String status;
   final String customerName;
@@ -86,9 +98,14 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String dateFormatted;
   final List<ReceiptItem> items;
   final String subTotal;
+
+  /// Null leaves the line out.
+  final String? discount;
   final String deliveryFees;
   final String taxLabel;
-  final String taxPrice;
+
+  /// Null leaves the line out.
+  final String? taxPrice;
   final String totalPrice;
   final String givenAmount;
   final String changeAmount;
@@ -102,6 +119,7 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String labelItems;
   final String labelNoItems;
   final String labelSubtotal;
+  final String labelDiscount;
   final String labelDelivery;
   final String labelTotal;
   final String labelPaid;
@@ -111,45 +129,32 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String labelThankYou;
 
   // ─── Text styles ──────────────────────────────────────────────────────
-  static const _base = TextStyle(
-    fontFamily: 'monospace',
-    fontSize: 22,
-    color: Colors.black,
-    height: 1.3,
-    decoration: TextDecoration.none,
-    letterSpacing: 0,
-  );
+  TextStyle _style(
+    double size, {
+    FontWeight? weight,
+    double letterSpacing = 0,
+  }) {
+    return TextStyle(
+      fontFamily: 'monospace',
+      fontSize: size * paper.textScale,
+      fontWeight: weight,
+      color: Colors.black,
+      height: 1.3,
+      decoration: TextDecoration.none,
+      letterSpacing: letterSpacing,
+    );
+  }
 
-  static final _storeTitle = _base.copyWith(
-    fontSize: 36,
-    fontWeight: FontWeight.w900,
-    letterSpacing: 1.0,
-  );
-
-  static final _sectionHeader = _base.copyWith(
-    fontSize: 24,
-    fontWeight: FontWeight.w800,
-    letterSpacing: 0.8,
-  );
-
-  static final _headerSub = _base.copyWith(fontSize: 20);
-
-  static final _itemName = _base.copyWith(
-    fontSize: 22,
-    fontWeight: FontWeight.w700,
-  );
-
-  static final _itemDetail = _base.copyWith(fontSize: 20);
-
-  static final _totalLabel = _base.copyWith(
-    fontSize: 28,
-    fontWeight: FontWeight.w900,
-  );
-
-  static final _footerStyle = _base.copyWith(
-    fontSize: 22,
-    fontWeight: FontWeight.w600,
-  );
+  TextStyle get _base => _style(22);
+  TextStyle get _storeTitle =>
+      _style(36, weight: FontWeight.w900, letterSpacing: 1.0);
+  TextStyle get _sectionHeader =>
+      _style(24, weight: FontWeight.w800, letterSpacing: 0.8);
+  TextStyle get _headerSub => _style(20);
+  TextStyle get _itemName => _style(22, weight: FontWeight.w700);
+  TextStyle get _itemDetail => _style(20);
+  TextStyle get _totalLabel => _style(28, weight: FontWeight.w900);
+  TextStyle get _footerStyle => _style(22, weight: FontWeight.w600);
 
   // ─── Divider ──────────────────────────────────────────────────────────
   static const String _dash = '- ';
@@ -195,11 +200,18 @@ class ThermalReceiptWidget extends StatelessWidget {
   Widget _summaryRow(String label, String value, {bool emphasis = false}) {
     final ts = emphasis ? _totalLabel : _base;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 1),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: ts),
+          // On small paper a long label gives way to the amount.
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ts,
+            ),
+          ),
           Text(value, style: ts),
         ],
       ),
@@ -207,13 +219,15 @@ class ThermalReceiptWidget extends StatelessWidget {
   }
 
   // ─── Build ────────────────────────────────────────────────────────────
+  static const double _margin = 8;
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 576.0,
+      width: paper.dots,
       child: Container(
         color: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: _margin, vertical: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -254,18 +268,15 @@ class ThermalReceiptWidget extends StatelessWidget {
 
             // ── Totals ──
             _divider(),
-            _summaryRow(labelSubtotal, '$currencyCode $subTotal'),
-            _summaryRow(labelDelivery, '$currencyCode $deliveryFees'),
-            _summaryRow(taxLabel, '$currencyCode $taxPrice'),
-            const SizedBox(height: 2),
-            _summaryRow(
-              labelTotal,
-              '$currencyCode $totalPrice',
-              emphasis: true,
-            ),
-            const SizedBox(height: 2),
-            _summaryRow(labelPaid, '$currencyCode $givenAmount'),
-            _summaryRow(labelChange, '$currencyCode $changeAmount'),
+            _summaryRow(labelSubtotal, subTotal),
+            if (discount != null) _summaryRow(labelDiscount, discount!),
+            _summaryRow(labelDelivery, deliveryFees),
+            if (taxPrice != null) _summaryRow(taxLabel, taxPrice!),
+            const SizedBox(height: 8),
+            _summaryRow(labelTotal, totalPrice, emphasis: true),
+            const SizedBox(height: 8),
+            _summaryRow(labelPaid, givenAmount),
+            _summaryRow(labelChange, changeAmount),
             _summaryRow(labelPaidBy, paymentName),
 
             // ── Note (optional) ──
@@ -289,10 +300,10 @@ class ThermalReceiptWidget extends StatelessWidget {
               child: bw.BarcodeWidget(
                 barcode: bw.Barcode.code128(),
                 data: invoiceNumber,
-                width: 400,
+                width: math.min(400, paper.dots - 2 * _margin),
                 height: 80,
                 drawText: true,
-                style: _base.copyWith(fontSize: 18),
+                style: _style(18),
               ),
             ),
             const SizedBox(height: 4),
@@ -328,7 +339,7 @@ class ThermalReceiptWidget extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text('$currencyCode ${_fmt(item.lineTotal)}', style: _itemName),
+              Text(_fmt(item.lineTotal), style: _itemName),
             ],
           ),
 
@@ -348,7 +359,7 @@ class ThermalReceiptWidget extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 1),
             child: Text(
-              '${item.quantity} x ${_fmt(item.unitPrice)}',
+              '${item.quantityLabel} x ${_fmt(item.unitPrice)}',
               style: _itemDetail,
             ),
           ),

@@ -14,12 +14,16 @@ class Product {
   final bool hasVariant;
   final bool isActive;
   final String? expiredDate;
+
+  /// What the stock and the prices count, or null for a product without units.
+  final int? baseUnitId;
   final String? createdAt;
   final String? updatedAt;
 
   // Joined fields
   final String? categoryName;
   final String? brandName;
+  final String? baseUnitName;
 
   Product({
     this.id,
@@ -37,11 +41,17 @@ class Product {
     required this.hasVariant,
     required this.isActive,
     this.expiredDate,
+    this.baseUnitId,
     this.createdAt,
     this.updatedAt,
     this.categoryName,
     this.brandName,
+    this.baseUnitName,
   });
+
+  /// The unit of `stockQuantity`. Variants cannot have units, so a product with
+  /// variants has none even when one is stored.
+  String? get stockUnit => hasVariant ? null : baseUnitName;
 
   factory Product.fromMap(Map<String, Object?> map) {
     return Product(
@@ -60,10 +70,12 @@ class Product {
       hasVariant: (map['has_variant'] as int?) == 1,
       isActive: (map['is_active'] as int) == 1,
       expiredDate: map['expired_date'] as String?,
+      baseUnitId: map['base_unit_id'] as int?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
       categoryName: map['category_name'] as String?,
       brandName: map['brand_name'] as String?,
+      baseUnitName: map['base_unit_name'] as String?,
     );
   }
 
@@ -84,6 +96,7 @@ class Product {
       'has_variant': hasVariant ? 1 : 0,
       'is_active': isActive ? 1 : 0,
       'expired_date': expiredDate,
+      'base_unit_id': baseUnitId,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

@@ -8,6 +8,7 @@ class PaymentController extends GetxController {
 
   final RxList<Payment> payments = <Payment>[].obs;
   final RxList<PaymentAccount> accounts = <PaymentAccount>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   @override
@@ -17,10 +18,14 @@ class PaymentController extends GetxController {
   }
 
   Future<void> loadData() async {
-    final loadedPayments = await _repository.findPayments();
-    final loadedAccounts = await _repository.findAccounts();
-    payments.assignAll(loadedPayments);
-    accounts.assignAll(loadedAccounts);
+    try {
+      final loadedPayments = await _repository.findPayments();
+      final loadedAccounts = await _repository.findAccounts();
+      payments.assignAll(loadedPayments);
+      accounts.assignAll(loadedAccounts);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   List<Payment> get filteredPayments {
@@ -31,7 +36,7 @@ class PaymentController extends GetxController {
       final relatedAccounts = accountsForPayment(
         payment.id,
       ).map((account) => '${account.name} ${account.number}'.toLowerCase());
-      return payment.name.toLowerCase().contains(query) ||
+      return payment.label.toLowerCase().contains(query) ||
           note.contains(query) ||
           relatedAccounts.any((entry) => entry.contains(query));
     }).toList();
@@ -39,6 +44,14 @@ class PaymentController extends GetxController {
 
   List<Payment> get publishedPayments =>
       payments.where((payment) => payment.isPublished).toList();
+
+  /// The money in the drawer.
+  Payment? get cash => payments.firstWhereOrNull((payment) => payment.isCash);
+
+  String paymentName(int? id) {
+    final payment = payments.firstWhereOrNull((payment) => payment.id == id);
+    return payment?.label ?? 'unknown'.tr;
+  }
 
   List<PaymentAccount> accountsForPayment(int? paymentId) {
     if (paymentId == null) return const [];
