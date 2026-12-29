@@ -656,6 +656,9 @@ class AppTranslations extends Translations {
       'done': 'Done',
 
       // Stock movement and batches
+      'expiring': 'Expiring',
+      'one_expiring': '1 product expires soon',
+      'n_expiring': '@n products expire soon',
       'stock_in': 'In',
       'stock_out': 'Out',
       'stock_left': '@qty left',
@@ -1455,6 +1458,9 @@ class AppTranslations extends Translations {
       'done': 'ပြီးပါပြီ',
 
       // Stock movement and batches
+      'expiring': 'သက်တမ်းကုန်ခါနီး',
+      'one_expiring': 'ကုန်ပစ္စည်း 1 မျိုး သက်တမ်းကုန်ခါနီးပါပြီ',
+      'n_expiring': 'ကုန်ပစ္စည်း @n မျိုး သက်တမ်းကုန်ခါနီးပါပြီ',
       'stock_in': 'အဝင်',
       'stock_out': 'အထွက်',
       'stock_left': '@qty ကျန်',

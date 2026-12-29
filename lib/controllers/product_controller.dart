@@ -9,17 +9,22 @@ import 'package:abpos/models/product_attribute_selection.dart';
 import 'package:abpos/models/product_batch.dart';
 import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/variant.dart';
+import 'package:abpos/utils/expiry.dart';
 import 'package:abpos/utils/formatters.dart';
 
 enum StockFilter {
   all,
   low,
-  out;
+  out,
+
+  /// In stock, and expired or about to expire.
+  expiring;
 
   String get label => switch (this) {
     all => 'all'.tr,
     low => 'low_stock'.tr,
     out => 'out_of_stock'.tr,
+    expiring => 'expiring'.tr,
   };
 }
 
@@ -186,15 +191,37 @@ class ProductController extends GetxController {
     ];
   }
 
-  int countStock(StockFilter filter) =>
-      products.where((product) => _matchesStock(product, filter)).length;
+  /// The first expiry date of what is in stock, or null when nothing of it
+  /// expires.
+  String? expiryOf(Product product) {
+    if (!product.hasVariant) {
+      return product.stockQuantity > 0 ? product.expiredDate : null;
+    }
+    final dates = [
+      for (final variant in variantsOf(product.id))
+        if (variant.stockQuantity > 0) ?variant.expiredDate,
+    ]..sort();
+    return dates.firstOrNull;
+  }
 
-  bool _matchesStock(Product product, StockFilter filter) {
-    if (filter == StockFilter.all) return true;
-    final stock = availableStock(product);
-    return filter == StockFilter.out
-        ? stock <= 0
-        : stock > 0 && stock <= product.stockThreshold;
+  int countStock(StockFilter filter) =>
+      products.where(_stockTest(filter)).length;
+
+  bool Function(Product product) _stockTest(StockFilter filter) {
+    switch (filter) {
+      case StockFilter.all:
+        return (_) => true;
+      case StockFilter.low:
+        return (product) {
+          final stock = availableStock(product);
+          return stock > 0 && stock <= product.stockThreshold;
+        };
+      case StockFilter.out:
+        return (product) => availableStock(product) <= 0;
+      case StockFilter.expiring:
+        final check = ExpiryCheck(DateTime.now());
+        return (product) => check.isNear(expiryOf(product));
+    }
   }
 
   /// Stock that can be sold behind one cart line, or null when it is no longer in
@@ -312,6 +339,7 @@ class ProductController extends GetxController {
 
   List<Product> get filteredProducts {
     final query = searchQuery.value.trim().toLowerCase();
+    final matchesStock = _stockTest(stockFilter.value);
 
     return products.where((product) {
       final matchesSearch = _matchesText(product, query);
@@ -326,10 +354,10 @@ class ProductController extends GetxController {
           selectedCategoryId.value == null ||
           product.categoryId == selectedCategoryId.value;
 
-      // Stock filter
-      bool matchesStock = _matchesStock(product, stockFilter.value);
-
-      return matchesSearch && matchesBrand && matchesCategory && matchesStock;
+      return matchesSearch &&
+          matchesBrand &&
+          matchesCategory &&
+          matchesStock(product);
     }).toList();
   }
 }
