@@ -45,21 +45,22 @@ class _SellPageState extends State<SellPage> {
       context,
       product: product,
       variants: _products.variantsOf(product.id),
-      priceOf: (v) => v.sellPrice,
-      stockOf: (v) => v.stockQuantity - _cart.quantityOfVariant(v.id),
+      priceOf: (v) => _products.nextPrice(product, v),
+      stockOf: (v) =>
+          _products.sellableStockOf(v) - _cart.quantityOfVariant(v.id),
     );
     if (variant != null) _cart.addProduct(product, variant: variant);
   }
 
   Future<void> _addInUnit(Product product) async {
-    final units = _products.unitsOf(product);
+    final units = _products.unitsToSell(product);
     if (units.length < 2) {
       _cart.addProduct(product, unit: units.firstOrNull);
       return;
     }
 
     final stock =
-        _products.availableStock(product) - _cart.stockTakenFrom(product.id);
+        _products.sellableStock(product) - _cart.stockTakenFrom(product.id);
     final scanned = _findScanned(units);
     final unit = scanned != null && scanned.countIn(stock) > 0
         ? scanned
@@ -146,13 +147,13 @@ class _SellPageState extends State<SellPage> {
         itemBuilder: (product) => Obx(() {
           final quantity = _cart.quantityOfProduct(product.id);
           final stock =
-              _products.availableStock(product) -
+              _products.sellableStock(product) -
               _cart.stockTakenFrom(product.id);
 
           return ProductCard(
             product: product,
             stock: stock,
-            price: _products.priceLabel(product),
+            price: _products.salePriceLabel(product),
             quantity: quantity,
             onTap: stock > 0 ? () => _add(product) : null,
           );

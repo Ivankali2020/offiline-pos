@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:abpos/controllers/cart_controller.dart';
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
+import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/payment.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -152,7 +154,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         _cart.selectedPaymentAccountId.value == null) {
       Get.snackbar(
         'account_required'.tr,
-        'choose_payment_account'.tr.replaceAll('@name', payment.name),
+        'choose_payment_account'.tr.replaceAll('@name', payment.label),
       );
       return;
     }
@@ -180,6 +182,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _cart.clearCart();
       Get.off(() => OrderDetailPage(order: order));
       Get.snackbar('success'.tr, 'order_completed'.tr);
+    } on StockChangedException {
+      await Get.find<ProductController>().loadProducts();
+      Get.snackbar('error'.tr, 'stock_changed'.tr);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -246,7 +251,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             return _ChoiceRow(
               options: {
                 for (final payment in payments)
-                  payment.name: (
+                  payment.label: (
                     isSelected: payment.id == _cart.selectedPaymentId.value,
                     onTap: () => _selectPayment(payment),
                   ),

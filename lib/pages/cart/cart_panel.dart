@@ -30,10 +30,10 @@ class CartPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (index, item) in cart.items.indexed) ...[
+          for (final (index, parts) in cart.saleLines.indexed) ...[
             _CartLine(
-              item: item,
-              max: cart.maxQuantity(item),
+              parts: parts,
+              max: cart.maxQuantity(cart.items[index]),
               onChange: (delta) => cart.updateQuantity(index, delta),
               onSet: (quantity) => cart.setQuantity(index, quantity),
             ),
@@ -56,13 +56,14 @@ class CartPanel extends StatelessWidget {
 
 class _CartLine extends StatelessWidget {
   const _CartLine({
-    required this.item,
+    required this.parts,
     required this.max,
     required this.onChange,
     required this.onSet,
   });
 
-  final OrderProduct item;
+  /// One for each price.
+  final List<OrderProduct> parts;
 
   /// Null when the product is no longer in the catalog.
   final int? max;
@@ -71,6 +72,7 @@ class _CartLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final item = parts.first;
     final variant = item.variantName?.trim() ?? '';
 
     return Padding(
@@ -89,20 +91,30 @@ class _CartLine extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.strong,
                 ),
-                if (item.unitName case final unit?)
-                  Text(
-                    formatPricedQuantity(item.quantity, item.price, unit),
-                    style: AppText.detail,
-                  ),
+                if (item.unitName != null || parts.length > 1)
+                  for (final part in parts)
+                    Text(
+                      formatPricedQuantity(
+                        part.quantity,
+                        part.price,
+                        part.unitName,
+                      ),
+                      style: AppText.detail,
+                    ),
                 Text(
-                  formatMoney(item.price * item.quantity),
+                  formatMoney(
+                    parts.fold<double>(
+                      0,
+                      (sum, part) => sum + part.price * part.quantity,
+                    ),
+                  ),
                   style: AppText.detail,
                 ),
               ],
             ),
           ),
           QuantityStepper(
-            quantity: item.quantity,
+            quantity: parts.fold(0, (sum, part) => sum + part.quantity),
             max: max,
             onChange: onChange,
             onSet: onSet,

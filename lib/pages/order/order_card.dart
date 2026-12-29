@@ -42,7 +42,7 @@ class OrderCard extends StatelessWidget {
         AppFact(LucideIcons.user, customer.isEmpty ? 'walk_in'.tr : customer),
       ],
       details: [
-        if (payment != null) AppFact(LucideIcons.wallet, payment.name),
+        if (payment != null) AppFact(LucideIcons.wallet, payment.label),
         AppFact(LucideIcons.shoppingBag, formatCount('item', summary.quantity)),
         if (summary.refunded > 0)
           AppFact(
