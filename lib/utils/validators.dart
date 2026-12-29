@@ -20,6 +20,16 @@ String? requiredPrice(String? value) {
       : null;
 }
 
+/// Nothing, or a number from 0 to 100, decimals allowed.
+String? optionalPercent(String? value) {
+  final text = textOrNull(value ?? '');
+  if (text == null) return null;
+  final number = double.tryParse(text);
+  return number != null && number >= 0 && number <= 100
+      ? null
+      : 'invalid_percent'.tr;
+}
+
 /// More than 0, decimals allowed.
 String? requiredAmount(String? value) =>
     requiredPrice(value) ??

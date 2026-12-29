@@ -7,6 +7,7 @@ import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/services/font_service.dart';
 import 'package:abpos/services/language_service.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
@@ -31,6 +32,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _storeName = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
+  final _taxRate = TextEditingController();
   final _receiptHeader = TextEditingController();
   final _receiptFooter = TextEditingController();
   final _paper = ReceiptPaper.mm80.obs;
@@ -53,6 +55,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _storeName.dispose();
     _phone.dispose();
     _address.dispose();
+    _taxRate.dispose();
     _receiptHeader.dispose();
     _receiptFooter.dispose();
     super.dispose();
@@ -66,6 +69,7 @@ class _SettingsPageState extends State<SettingsPage> {
       storeName: settings.storeName ?? '',
       phone: settings.receiptPhone ?? '',
       address: settings.receiptAddress ?? '',
+      taxRate: settings.taxRate == 0 ? '' : formatForInput(settings.taxRate),
       receiptHeader: settings.receiptHeader ?? '',
       receiptFooter: settings.receiptFooter ?? '',
       paper: settings.paper,
@@ -76,6 +80,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _storeName.text = values.storeName;
     _phone.text = values.phone;
     _address.text = values.address;
+    _taxRate.text = values.taxRate;
     _receiptHeader.text = values.receiptHeader;
     _receiptFooter.text = values.receiptFooter;
     _paper.value = values.paper;
@@ -97,7 +102,7 @@ class _SettingsPageState extends State<SettingsPage> {
           receiptAddress: _address.text.trim(),
           currencyCode: current?.currencyCode ?? 'MMK',
           currencySymbol: current?.currencySymbol ?? 'Ks',
-          taxRate: current?.taxRate ?? 0,
+          taxRate: double.tryParse(_taxRate.text.trim()) ?? 0,
           paper: _paper.value,
           receiptHeader: _receiptHeader.text.trim(),
           receiptFooter: _receiptFooter.text.trim(),
@@ -135,6 +140,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _buildLanguage(),
               _buildFont(),
               _buildStore(),
+              _buildTax(),
               _buildReceipt(),
               _buildFeatures(),
               _buildTools(),
@@ -195,6 +201,18 @@ class _SettingsPageState extends State<SettingsPage> {
             maxLines: 2,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTax() {
+    return AppSection(
+      title: 'tax'.tr,
+      child: CustomTextField(
+        controller: _taxRate,
+        label: 'default_tax_rate'.tr,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        validator: optionalPercent,
       ),
     );
   }

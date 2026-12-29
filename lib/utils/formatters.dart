@@ -21,6 +21,10 @@ String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 String formatPricedQuantity(int quantity, double price, String? unit) =>
     '${[quantity, ?unit].join(' ')} × ${formatMoney(price)}';
 
+/// `Tax (5%)`
+String formatTaxLabel(double rate) =>
+    'tax_percent'.trParams({'rate': formatForInput(rate)});
+
 /// A price for a text field: no separators, and at most 2 decimals. A cost can
 /// have more, because the price of a box is divided by what is in it.
 String formatForInput(double? value) {

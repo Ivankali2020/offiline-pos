@@ -22,6 +22,10 @@ class CartController extends GetxController {
   final RxDouble discountValue = 0.0.obs;
   final RxBool isPercentageDiscount = false.obs;
   final RxDouble deliveryFees = 0.0.obs;
+
+  /// The tax in percent that was typed in for this sale. Null means the default
+  /// of the settings.
+  final RxnDouble customTaxRate = RxnDouble();
   final RxDouble receivedAmount = 0.0.obs;
 
   /// Null until the checkout selects the first one.
@@ -122,6 +126,7 @@ class CartController extends GetxController {
     discountValue.value = 0.0;
     isPercentageDiscount.value = false;
     deliveryFees.value = 0.0;
+    customTaxRate.value = null;
     receivedAmount.value = 0.0;
     selectedPaymentId.value = null;
     selectedPaymentAccountId.value = null;
@@ -174,12 +179,19 @@ class CartController extends GetxController {
     return discountValue.value;
   }
 
-  double get taxRate {
-    final settingsController = Get.find<SettingsController>();
-    return settingsController.settings.value?.taxRate ?? 0.0;
-  }
+  double get _defaultTaxRate =>
+      Get.find<SettingsController>().settings.value?.taxRate ?? 0;
 
-  double get taxAmount => (subTotal - discountAmount) * (taxRate / 100);
+  /// Whether the shop takes a tax. Without a default in the settings the
+  /// checkout does not ask for one.
+  bool get usesTax => _defaultTaxRate > 0;
+
+  /// In percent.
+  double get taxRate => usesTax ? customTaxRate.value ?? _defaultTaxRate : 0;
+
+  /// Rounded, because amounts are shown and paid without decimals.
+  double get taxAmount =>
+      ((subTotal - discountAmount) * taxRate / 100).roundToDouble();
 
   double get totalAmount =>
       subTotal - discountAmount + taxAmount + deliveryFees.value;

@@ -10,6 +10,7 @@ import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_page.dart';
@@ -38,6 +39,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   late final _received = _numberField(_cart.receivedAmount);
   late final _discount = _numberField(_cart.discountValue);
   late final _delivery = _numberField(_cart.deliveryFees);
+  late final _tax = _taxField(_cart);
   late final _name = _textField(_cart.customerName);
   late final _phone = _textField(_cart.customerPhone);
   late final _note = _textField(_cart.note);
@@ -60,6 +62,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  /// Starts with the default of the settings.
+  static TextEditingController _taxField(CartController cart) {
+    final rate = cart.taxRate;
+    final field = TextEditingController(
+      text: rate == 0 ? '' : formatForInput(rate),
+    );
+    return field..addListener(
+      () => cart.customTaxRate.value = double.tryParse(field.text.trim()) ?? 0,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +90,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _received,
       _discount,
       _delivery,
+      _tax,
       _name,
       _phone,
       _note,
@@ -334,7 +348,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Widget _buildDiscount() {
     return AppSection(
-      title: 'discount_delivery'.tr,
+      title: _cart.usesTax
+          ? 'discount_tax_delivery'.tr
+          : 'discount_delivery'.tr,
       isCollapsible: true,
       child: Column(
         children: [
@@ -362,6 +378,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
             ],
           ),
+          if (_cart.usesTax) ...[
+            const SizedBox(height: AppSpace.lg),
+            CustomTextField(
+              label: 'tax_rate'.tr,
+              controller: _tax,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: optionalPercent,
+            ),
+          ],
           const SizedBox(height: AppSpace.lg),
           CustomTextField(
             label: 'shipping_fees'.tr,
@@ -468,7 +495,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
             if (_cart.discountAmount != 0)
               _AmountRow(label: 'discount'.tr, amount: -_cart.discountAmount),
             if (_cart.taxAmount != 0)
-              _AmountRow(label: 'tax'.tr, amount: _cart.taxAmount),
+              _AmountRow(
+                label: formatTaxLabel(_cart.taxRate),
+                amount: _cart.taxAmount,
+              ),
             if (_cart.deliveryFees.value != 0)
               _AmountRow(
                 label: 'shipping_fees'.tr,

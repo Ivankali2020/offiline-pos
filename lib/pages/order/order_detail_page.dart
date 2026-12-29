@@ -151,10 +151,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       partialTotals: [
         ReceiptTotal.money('subtotal'.tr, order.subTotal),
         ReceiptTotal.money('delivery_fee'.tr, order.deliveryFees),
-        ReceiptTotal.money(
-          'tax_rate'.tr.replaceAll('@tax', order.tax.toStringAsFixed(0)),
-          order.taxPrice,
-        ),
+        if (order.taxPrice != 0)
+          ReceiptTotal.money(formatTaxLabel(order.tax), order.taxPrice),
       ],
       total: order.totalPrice,
       payments: [

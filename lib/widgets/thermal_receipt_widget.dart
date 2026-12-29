@@ -100,7 +100,9 @@ class ThermalReceiptWidget extends StatelessWidget {
   final String subTotal;
   final String deliveryFees;
   final String taxLabel;
-  final String taxPrice;
+
+  /// Null leaves the line out.
+  final String? taxPrice;
   final String totalPrice;
   final String givenAmount;
   final String changeAmount;
@@ -264,7 +266,8 @@ class ThermalReceiptWidget extends StatelessWidget {
             _divider(),
             _summaryRow(labelSubtotal, '$currencyCode $subTotal'),
             _summaryRow(labelDelivery, '$currencyCode $deliveryFees'),
-            _summaryRow(taxLabel, '$currencyCode $taxPrice'),
+            if (taxPrice != null)
+              _summaryRow(taxLabel, '$currencyCode $taxPrice'),
             const SizedBox(height: 2),
             _summaryRow(
               labelTotal,
