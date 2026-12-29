@@ -1,7 +1,11 @@
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_bottom_action_bar.dart';
+import 'package:abpos/widgets/app_busy.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
+import 'package:abpos/widgets/confirm_action.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -24,15 +28,16 @@ class AppGuideButton extends StatelessWidget {
   }
 }
 
-/// A page that explains a part of the app, with an example for each kind of
-/// shop.
+/// A page that explains a part of the app, with examples to choose from.
 class AppGuidePage extends StatefulWidget {
   const AppGuidePage({
     super.key,
     required this.title,
     required this.sections,
+    this.examplesTitle,
     required this.examples,
     required this.notes,
+    this.bottomBar,
   });
 
   final String title;
@@ -40,9 +45,13 @@ class AppGuidePage extends StatefulWidget {
   /// Usually [GuideTopics] and [GuideSteps].
   final List<Widget> sections;
 
-  /// The example of each kind of shop, by the name of the shop.
+  /// Replaces `Examples for your shop`.
+  final String? examplesTitle;
+
+  /// Each example by its name, usually the kind of shop.
   final Map<String, Widget> examples;
   final List<String> notes;
+  final Widget? bottomBar;
 
   @override
   State<AppGuidePage> createState() => _AppGuidePageState();
@@ -57,6 +66,7 @@ class _AppGuidePageState extends State<AppGuidePage> {
 
     return AppPage(
       title: widget.title,
+      bottomBar: widget.bottomBar,
       body: ListView(
         padding: const EdgeInsets.all(AppSpace.lg),
         children: [
@@ -65,15 +75,18 @@ class _AppGuidePageState extends State<AppGuidePage> {
             const SizedBox(height: AppSpace.md),
           ],
           const SizedBox(height: AppSpace.md),
-          Text('guide_examples'.tr, style: AppText.strong),
+          Text(
+            widget.examplesTitle ?? 'guide_examples'.tr,
+            style: AppText.strong,
+          ),
           const SizedBox(height: AppSpace.md),
           Wrap(
             // The chips already have room above and below them.
             spacing: AppSpace.sm,
             children: [
-              for (final (index, shop) in examples.keys.indexed)
+              for (final (index, name) in examples.keys.indexed)
                 ChoiceChip(
-                  label: Text(shop),
+                  label: Text(name),
                   selected: index == _selected,
                   onSelected: (_) => setState(() => _selected = index),
                 ),
@@ -94,6 +107,87 @@ class _AppGuidePageState extends State<AppGuidePage> {
             ]),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The guide of a feature from the settings, with the button that turns the
+/// feature on or off.
+class FeatureGuide extends StatefulWidget {
+  const FeatureGuide({
+    super.key,
+    required this.name,
+    required this.isOn,
+    required this.turnOffMessage,
+    required this.onChanged,
+    required this.builder,
+  });
+
+  final String name;
+  final bool isOn;
+
+  /// What happens when it is turned off.
+  final String turnOffMessage;
+
+  /// Turns it on or off. Returns false when that is not possible now and the
+  /// user knows why.
+  final Future<bool> Function(bool isOn) onChanged;
+
+  /// Builds the [AppGuidePage] with the button as its bottom bar.
+  final Widget Function(Widget button) builder;
+
+  @override
+  State<FeatureGuide> createState() => _FeatureGuideState();
+}
+
+class _FeatureGuideState extends State<FeatureGuide> {
+  bool _isBusy = false;
+
+  Future<void> _change() async {
+    final isOn = !widget.isOn;
+    if (!isOn && !await _confirmTurnOff()) return;
+    if (!mounted) return;
+
+    setState(() => _isBusy = true);
+    try {
+      if (!await widget.onChanged(isOn)) return;
+      if (mounted) Navigator.pop(context);
+      Get.snackbar(
+        'success'.tr,
+        (isOn ? 'feature_turned_on' : 'feature_turned_off').trParams({
+          'name': widget.name,
+        }),
+      );
+    } catch (error, stack) {
+      debugPrint('Changing ${widget.name} failed: $error\n$stack');
+      Get.snackbar('error'.tr, 'save_failed'.tr);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<bool> _confirmTurnOff() async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'feature_turn_off_title'.trParams({'name': widget.name}),
+      message: widget.turnOffMessage,
+      confirmLabel: 'feature_turn_off'.tr,
+    );
+    return confirmed == true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBusy(
+      isBusy: _isBusy,
+      child: widget.builder(
+        AppBottomActionBar(
+          actionLabel: widget.isOn
+              ? 'feature_turn_off'.tr
+              : 'feature_turn_on'.tr,
+          onPressed: _change,
+        ),
       ),
     );
   }
@@ -148,6 +242,31 @@ class GuideTopics extends StatelessWidget {
             ),
           ),
       ]),
+    );
+  }
+}
+
+/// One line of a calculation in an example.
+class GuideAmount extends StatelessWidget {
+  const GuideAmount(this.label, this.amount, {super.key, this.isSum = false});
+
+  final String label;
+  final double amount;
+
+  /// Whether the lines above add up to it.
+  final bool isSum;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = isSum ? AppText.strong : AppText.body;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.md,
+      children: [
+        Expanded(child: Text(label, style: style)),
+        Text(formatMoney(amount), style: style),
+      ],
     );
   }
 }

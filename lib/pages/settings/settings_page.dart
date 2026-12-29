@@ -34,6 +34,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final _receiptHeader = TextEditingController();
   final _receiptFooter = TextEditingController();
   final _paper = ReceiptPaper.mm80.obs;
+
+  /// The stored values that were last put into the form.
+  Record? _filled;
   late final Worker _settingsWorker;
   bool _isSaving = false;
 
@@ -55,14 +58,27 @@ class _SettingsPageState extends State<SettingsPage> {
     super.dispose();
   }
 
+  /// Turning a feature on or off changes the settings too. Then what is typed in
+  /// but not saved yet stays.
   void _fillForm(Settings? settings) {
     if (settings == null) return;
-    _storeName.text = settings.storeName ?? '';
-    _phone.text = settings.receiptPhone ?? '';
-    _address.text = settings.receiptAddress ?? '';
-    _receiptHeader.text = settings.receiptHeader ?? '';
-    _receiptFooter.text = settings.receiptFooter ?? '';
-    _paper.value = settings.paper;
+    final values = (
+      storeName: settings.storeName ?? '',
+      phone: settings.receiptPhone ?? '',
+      address: settings.receiptAddress ?? '',
+      receiptHeader: settings.receiptHeader ?? '',
+      receiptFooter: settings.receiptFooter ?? '',
+      paper: settings.paper,
+    );
+    if (values == _filled) return;
+
+    _filled = values;
+    _storeName.text = values.storeName;
+    _phone.text = values.phone;
+    _address.text = values.address;
+    _receiptHeader.text = values.receiptHeader;
+    _receiptFooter.text = values.receiptFooter;
+    _paper.value = values.paper;
   }
 
   Future<void> _save() async {
@@ -120,6 +136,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _buildFont(),
               _buildStore(),
               _buildReceipt(),
+              _buildFeatures(),
               _buildTools(),
             ],
           ),
@@ -216,6 +233,57 @@ class _SettingsPageState extends State<SettingsPage> {
             phone: _phone,
             address: _address,
             footer: _receiptFooter,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeatures() {
+    return Obx(
+      () => AppLinkGroup(
+        title: 'features'.tr,
+        links: [
+          _buildFeature(
+            'cash_register',
+            LucideIcons.banknote,
+            AppRoutes.cashRegisterGuide,
+            isOn: _controller.usesCashRegister,
+          ),
+          _buildFeature(
+            'batch_stock',
+            LucideIcons.calendarClock,
+            AppRoutes.batchGuide,
+            isOn: _controller.usesBatches,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Opens the guide of the feature, which has the button that turns it on.
+  static AppLink _buildFeature(
+    String label,
+    IconData icon,
+    String route, {
+    required bool isOn,
+  }) {
+    return AppLink(
+      label: label.tr,
+      icon: icon,
+      onTap: () => Get.toNamed(route),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpace.sm,
+        children: [
+          Text(
+            isOn ? 'feature_on'.tr : 'feature_off'.tr,
+            style: AppText.detail,
+          ),
+          const Icon(
+            LucideIcons.chevronRight,
+            size: 18,
+            color: AppColors.muted,
           ),
         ],
       ),
