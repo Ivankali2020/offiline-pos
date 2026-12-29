@@ -44,7 +44,12 @@ class _ExpensePageState extends State<ExpensePage> {
   Widget build(BuildContext context) {
     return AppPage(
       title: 'expenses'.tr,
-      summary: Obx(() => AppSummary(_describe(_controller.filteredExpenses))),
+      summary: Obx(
+        () => AppSummary(
+          _describe(_controller.filteredExpenses),
+          isLoading: _controller.isLoading.value,
+        ),
+      ),
       search: AppSearch(
         hint: 'search_expenses'.tr,
         onChanged: (value) => _controller.searchQuery.value = value,
@@ -87,6 +92,7 @@ class _ExpensePageState extends State<ExpensePage> {
             child: Obx(
               () => AppDateList(
                 items: _controller.filteredExpenses,
+                isLoading: _controller.isLoading.value,
                 dateOf: (expense) => expense.createdAt,
                 describe: _describe,
                 onRefresh: _controller.loadExpenses,

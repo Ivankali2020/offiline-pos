@@ -10,6 +10,7 @@ import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -119,25 +120,34 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
               actionLabel: 'confirm_return'.tr,
               onPressed: _quantity == 0 || _isSaving ? null : _save,
             ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _lines.isEmpty
-          ? AppEmptyState(
-              icon: LucideIcons.undo2,
-              message: 'nothing_to_return'.tr,
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: AppSpace.md,
-                children: [
-                  _buildItems(),
-                  // Tells why the refund is lower than the prices.
-                  if (_price - _refund >= 1) _buildDiscount(),
-                ],
+      body: AppLoading(
+        skeleton: const SingleChildScrollView(
+          padding: EdgeInsets.all(AppSpace.lg),
+          child: AppCard(
+            padding: EdgeInsets.all(AppSpace.lg),
+            child: SkeletonRows(count: 3),
+          ),
+        ),
+        child: _isLoading
+            ? null
+            : _lines.isEmpty
+            ? AppEmptyState(
+                icon: LucideIcons.undo2,
+                message: 'nothing_to_return'.tr,
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.md,
+                  children: [
+                    _buildItems(),
+                    // Tells why the refund is lower than the prices.
+                    if (_price - _refund >= 1) _buildDiscount(),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 

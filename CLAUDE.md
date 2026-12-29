@@ -31,7 +31,7 @@ The app starts on `SplashPage` (route `/splash`), which awaits `AppBindings.init
 
 The launch screen of Android shows the logo in the place and size of `SplashPage` (160 dp), so that the animation starts from it: `launch_background.xml`, and `values-v31/styles.xml` for Android 12 and newer. `drawable-xxxhdpi/splash_logo.webp` is a copy of `assets/images/logo_mark.webp`, so change both together.
 
-Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Nothing observes the database, so a write must explicitly reload every affected controller. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand.
+Controllers load whole tables into `Rx` lists and filter in memory through `filteredX` getters. Orders and Order Products grow with every sale, so their controllers extend `PagedController` instead: it loads 50 rows at a time while the user scrolls, and the search, the dates and the totals are done in SQL (`order_filter.dart`). Its `items` are only the rows loaded so far, so never sum or search them; read one order with `OrderController.findOrder`. Nothing observes the database, so a write must explicitly reload every affected controller. Controllers that a list or the dashboard reads from have an `isLoading` flag, which is true until the first load is done. `AppRefreshService.refreshAll()` reloads everything and is used after returns, CSV imports, restores and resets. It also clears the sale and purchase carts. Add new controllers to it by hand.
 
 Routes are declared in `routes/app_routes.dart` and mapped in `routes/app_pages.dart`. `MainShell` (route `/`) holds the five tabs: Home, Sell, Products, Orders and More. Every page without a tab is linked from `MorePage`.
 
@@ -45,7 +45,7 @@ The language (`LanguageService`) and the font (`FontService`) are stored with `s
 - **New databases are empty:** they get only the rows of `_seedDefaults`. Releases before the sample shops filled every install with the data of a demo pharmacy, so many phones still have it.
 - **Sample shops:** "Try with sample data" on `MorePage` fills an empty shop with one of the six businesses in `data/sample/sample_shops.dart`. `SampleDataService` holds the sales, returns, purchases and expenses that all of them share, and saves everything through the repositories, so that the money and stock rules hold. It refuses a shop with data. Only test builds may delete that first (`SampleDataController.canReplace`). `test/sample_data_test.dart` checks each shop, also that one product is low and one is out of stock.
 - **Spelling:** the expense tables and columns are really named `expanses`, `expanse_categories` and `expanse_category_id`. Dart code uses `expense`.
-- **Dates** are text. Rows of the old demo data use `yyyy-MM-dd HH:mm:ss` and the app writes ISO 8601 with a `T`, so compare days with `substr(created_at, 1, 10)`.
+- **Dates** are text. Rows of the old demo data use `yyyy-MM-dd HH:mm:ss` and the app writes ISO 8601 with a `T`, so compare days with `substr(created_at, 1, 10)`. To sort or filter orders by time use `orderTime` from `order_filter.dart`: `idx_orders_time` is an index on exactly that expression, and SQLite ignores it for any other.
 - **Single seller:** `seller_id` is hard-coded to 1 throughout.
 
 ### Money and stock rules
@@ -87,6 +87,8 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 
 - All user-facing text goes through `'key'.tr`. Add each key to both `en_US` and `my_MM` in `lib/data/translations.dart`; the two maps currently have identical keys. The default locale is Burmese (`my_MM`).
 - Every page uses the same parts: `AppPage` for the frame (title, search, actions, + button, one main button in `bottomBar`), `AppCard`, `AppSection`, `AppListTile`, `AppRecordCard` and `AppLinkGroup` for content, `AppChoiceCards` for a choice of two or three, `AppBottomSheet.show` for sheets, `confirmAction` and `confirmDelete` for questions, and the fields in `widgets/form/`.
+- While data loads, a page shows grey shapes, not a spinner or an empty state: pass `isLoading` to `AppListView`, `AppDateList` and `AppSummary`, and wrap anything else in `AppLoading` with a `Skeleton…` widget from `widgets/app_loading.dart`.
+- Getters like `filteredX` run on every build, so do not parse a date per row there. Filter `created_at` texts with `DateRange.toTextFilter`.
 - `Text` gets the chosen font from the theme. A style that replaces the one around it (`textStyle` of a button, a `TextPainter`) needs `.withAppFont(context)`. Receipts always use `monospace`.
 - The info button (`AppGuideButton`) opens a guide built with `AppGuidePage`: `ProductGuidePage` from the product form, `CatalogGuidePage` from Brands and Categories, `UnitGuidePage` from Units and `AttributeGuidePage` from Attributes. They state rules of the app, so change their `…guide_` texts when those rules change.
 - Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.

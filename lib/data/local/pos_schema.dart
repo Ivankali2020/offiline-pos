@@ -248,6 +248,13 @@ CREATE TABLE order_products (
 );
 ''';
 
+/// For loading orders and their products page by page, newest first. The first
+/// one must match `orderTime` in `order_filter.dart`.
+const List<String> createOrderIndexes = [
+  "CREATE INDEX IF NOT EXISTS idx_orders_time ON orders(replace(created_at, 'T', ' '), id)",
+  'CREATE INDEX IF NOT EXISTS idx_order_products_order ON order_products(order_id)',
+];
+
 const String createOrderReturnTable = '''
 CREATE TABLE order_returns (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

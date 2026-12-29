@@ -30,6 +30,7 @@ enum PurchaseFilter {
 class PurchaseController extends GetxController {
   final PurchaseRepository _repository = PurchaseRepository();
   final RxList<Purchase> purchases = <Purchase>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
   final Rx<PurchaseFilter> filter = PurchaseFilter.all.obs;
 
@@ -43,7 +44,11 @@ class PurchaseController extends GetxController {
   }
 
   Future<void> loadPurchases() async {
-    purchases.assignAll(await _repository.findAll());
+    try {
+      purchases.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   List<Purchase> get filteredPurchases {

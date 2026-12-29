@@ -23,7 +23,10 @@ class PurchaseHistoryPage extends StatelessWidget {
     return AppPage(
       title: 'purchases'.tr,
       summary: Obx(
-        () => AppSummary(_describe(controller, controller.filteredPurchases)),
+        () => AppSummary(
+          _describe(controller, controller.filteredPurchases),
+          isLoading: controller.isLoading.value,
+        ),
       ),
       search: AppSearch(
         hint: 'search_purchases'.tr,
@@ -39,6 +42,7 @@ class PurchaseHistoryPage extends StatelessWidget {
             child: Obx(
               () => AppDateList(
                 items: controller.filteredPurchases,
+                isLoading: controller.isLoading.value,
                 dateOf: (purchase) => purchase.createdAt,
                 describe: (purchases) => _describe(controller, purchases),
                 byMonth: true,

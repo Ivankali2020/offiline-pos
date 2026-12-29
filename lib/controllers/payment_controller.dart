@@ -9,6 +9,7 @@ class PaymentController extends GetxController {
 
   final RxList<Payment> payments = <Payment>[].obs;
   final RxList<PaymentAccount> accounts = <PaymentAccount>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   @override
@@ -18,10 +19,14 @@ class PaymentController extends GetxController {
   }
 
   Future<void> loadData() async {
-    final loadedPayments = await _repository.findPayments();
-    final loadedAccounts = await _repository.findAccounts();
-    payments.assignAll(loadedPayments);
-    accounts.assignAll(loadedAccounts);
+    try {
+      final loadedPayments = await _repository.findPayments();
+      final loadedAccounts = await _repository.findAccounts();
+      payments.assignAll(loadedPayments);
+      accounts.assignAll(loadedAccounts);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   List<Payment> get filteredPayments {

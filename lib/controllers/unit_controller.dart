@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 class UnitController extends GetxController {
   final UnitRepository _repository = UnitRepository();
   final RxList<Unit> units = <Unit>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<Unit> get filteredUnits {
@@ -22,7 +23,11 @@ class UnitController extends GetxController {
   }
 
   Future<void> loadUnits() async {
-    units.assignAll(await _repository.findAll());
+    try {
+      units.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   /// Whether a unit other than [except] has this name.

@@ -11,6 +11,7 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -35,13 +36,15 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   final _controller = Get.find<PurchaseController>();
   late Purchase _purchase = widget.purchase;
   late final _items = _controller.getPurchaseProducts(_purchase.id!);
-  List<PurchasePayment> _payments = const [];
+
+  /// Null while they load.
+  List<PurchasePayment>? _payments;
   bool _isCompleting = false;
 
   /// What was paid when the purchase was saved. It has no payment of its own.
-  double get _paidAtStart =>
+  double _paidAtStart(List<PurchasePayment> payments) =>
       _purchase.paidAmount -
-      _payments.fold(0.0, (sum, payment) => sum + payment.amount);
+      payments.fold(0.0, (sum, payment) => sum + payment.amount);
 
   @override
   void initState() {
@@ -157,15 +160,28 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
   }
 
   Widget _buildPayments() {
+    final payments = _payments;
+
+    return AppSection(
+      title: 'payment_history'.tr,
+      child: AppLoading(
+        skeleton: const SkeletonRows(count: 1),
+        child: payments == null ? null : _buildPaymentRows(payments),
+      ),
+    );
+  }
+
+  Widget _buildPaymentRows(List<PurchasePayment> payments) {
+    final paidAtStart = _paidAtStart(payments);
     final rows = [
       // Decimals can leave a tiny rest.
-      if (_paidAtStart >= 0.01)
+      if (paidAtStart >= 0.01)
         _PaymentRow(
           date: _purchase.createdAt,
-          amount: _paidAtStart,
-          hasButtonSpace: _payments.isNotEmpty,
+          amount: paidAtStart,
+          hasButtonSpace: payments.isNotEmpty,
         ),
-      for (final payment in _payments)
+      for (final payment in payments)
         _PaymentRow(
           date: payment.createdAt,
           amount: payment.amount,
@@ -175,22 +191,19 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
     // Paid later, but the stock button takes the main place.
     final hasOwnButton = !_purchase.isCompleted && _purchase.dueAmount > 0;
 
-    return AppSection(
-      title: 'payment_history'.tr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (rows.isEmpty) Text('no_payments_yet'.tr, style: AppText.detail),
-          for (final (index, row) in rows.indexed) ...[
-            if (index > 0) const Divider(),
-            row,
-          ],
-          if (hasOwnButton) ...[
-            const SizedBox(height: AppSpace.sm),
-            AddButton(label: 'record_payment'.tr, onPressed: _addPayment),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (rows.isEmpty) Text('no_payments_yet'.tr, style: AppText.detail),
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const Divider(),
+          row,
         ],
-      ),
+        if (hasOwnButton) ...[
+          const SizedBox(height: AppSpace.sm),
+          AddButton(label: 'record_payment'.tr, onPressed: _addPayment),
+        ],
+      ],
     );
   }
 
@@ -211,20 +224,23 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
                 () => PurchaseInvoicePage(purchase: _purchase, items: items),
               ),
             ),
-      child: snapshot.hasError
-          ? Text('unable_to_load_purchase_detail'.tr, style: AppText.body)
-          : items == null
-          ? const Center(child: CircularProgressIndicator())
-          : items.isEmpty
-          ? Text('no_purchase_items_found'.tr, style: AppText.body)
-          : Column(
-              children: [
-                for (final (index, item) in items.indexed) ...[
-                  if (index > 0) const Divider(height: AppSpace.lg * 2),
-                  _ItemRow(item),
+      child: AppLoading(
+        skeleton: const SkeletonRows(count: 3),
+        child: snapshot.hasError
+            ? Text('unable_to_load_purchase_detail'.tr, style: AppText.body)
+            : items == null
+            ? null
+            : items.isEmpty
+            ? Text('no_purchase_items_found'.tr, style: AppText.body)
+            : Column(
+                children: [
+                  for (final (index, item) in items.indexed) ...[
+                    if (index > 0) const Divider(height: AppSpace.lg * 2),
+                    _ItemRow(item),
+                  ],
                 ],
-              ],
-            ),
+              ),
+      ),
     );
   }
 }

@@ -100,6 +100,25 @@ class DateRange {
     return true;
   }
 
+  /// Like [contains], for the `created_at` texts of a list. It compares the days
+  /// as text, because parsing thousands of dates would block the screen.
+  bool Function(String? date) toTextFilter() {
+    if (!isActive) return (_) => true;
+    final first = start == null ? null : formatDateInput(start!);
+    final last = end == null ? null : formatDateInput(end!);
+
+    return (date) {
+      if (date == null) return false;
+      // An imported date can be any text.
+      final isDay = date.length >= 10 && date[4] == '-' && date[7] == '-';
+      if (!isDay) return contains(DateTime.tryParse(date));
+
+      final day = date.substring(0, 10);
+      return (first == null || day.compareTo(first) >= 0) &&
+          (last == null || day.compareTo(last) <= 0);
+    };
+  }
+
   String get label {
     switch (preset) {
       case DateRangePreset.today:

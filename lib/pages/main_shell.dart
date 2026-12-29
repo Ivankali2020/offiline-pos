@@ -35,7 +35,7 @@ class _MainShellState extends State<MainShell> {
       page: DashboardPage(
         onNewSale: () => _select(_sellIndex),
         onOpenOrders: (range) {
-          Get.find<OrderController>().dateRange.value = range;
+          Get.find<OrderController>().showRange(range);
           _selectFresh(_ordersIndex);
         },
         onOpenOutOfStock: () {

@@ -11,6 +11,7 @@ class BackupController extends GetxController {
   /// The backup files on this phone, newest first.
   final RxList<BackupFile> backups = <BackupFile>[].obs;
   final RxList<ImportLog> restores = <ImportLog>[].obs;
+  final RxBool isLoading = true.obs;
   final RxBool isBusy = false.obs;
 
   @override
@@ -20,8 +21,12 @@ class BackupController extends GetxController {
   }
 
   Future<void> loadHistory() async {
-    backups.assignAll(await _repository.findBackups());
-    restores.assignAll(await _repository.findRestores());
+    try {
+      backups.assignAll(await _repository.findBackups());
+      restores.assignAll(await _repository.findRestores());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<String> exportBackup() async {

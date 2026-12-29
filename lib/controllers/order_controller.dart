@@ -2,56 +2,19 @@ import 'package:get/get.dart';
 import 'package:abpos/data/repositories/order_repository.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
-import 'package:abpos/utils/date_range.dart';
 
 import 'package:abpos/controllers/dashboard_controller.dart';
+import 'package:abpos/controllers/order_list_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 
-class OrderController extends GetxController {
+/// The Orders tab, and saving sales.
+class OrderController extends OrderListController {
   final OrderRepository _repository = OrderRepository();
-  final RxList<Order> orders = <Order>[].obs;
-  final RxMap<int, OrderSummary> _summaries = <int, OrderSummary>{}.obs;
-  final RxString searchQuery = ''.obs;
-  final Rx<DateRange> dateRange = DateRange.all.obs;
 
-  @override
-  void onInit() {
-    super.onInit();
-    loadOrders();
-  }
-
-  Future<void> loadOrders() async {
-    final items = await _repository.findAll();
-    _summaries.assignAll(await _repository.findSummaries());
-    dateRange.value = dateRange.value.upToDate;
-    orders.assignAll(items);
-  }
-
-  OrderSummary summaryOf(Order order) =>
-      _summaries[order.id] ?? const OrderSummary();
-
-  List<Order> get filteredOrders {
-    final query = searchQuery.value.trim().toLowerCase();
-    bool matches(String? value) =>
-        value?.toLowerCase().contains(query) ?? false;
-    final range = dateRange.value;
-
-    return orders.where((order) {
-      return range.contains(DateTime.tryParse(order.createdAt ?? '')) &&
-          (query.isEmpty ||
-              matches(order.invoiceNumber) ||
-              matches(order.customerName) ||
-              matches(order.customerPhone) ||
-              matches(summaryOf(order).items));
-    }).toList();
-  }
+  Future<Order?> findOrder(int id) => _repository.findById(id);
 
   Future<List<OrderProduct>> getOrderProducts(int orderId) async {
     return _repository.findProductsByOrderId(orderId);
-  }
-
-  void addOrder(Order order) {
-    orders.add(order);
   }
 
   Future<Order> saveOrderWithProducts(
@@ -59,7 +22,8 @@ class OrderController extends GetxController {
     List<OrderProduct> products,
   ) async {
     final orderId = await _repository.saveOrderWithProducts(order, products);
-    await loadOrders();
+    // Not awaited, like the others: the sale is saved, so the receipt can open.
+    reload();
 
     // Refresh Dashboard if it exists
     if (Get.isRegistered<DashboardController>()) {

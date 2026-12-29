@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_search_field.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -144,17 +145,29 @@ class _AppPageState extends State<AppPage> {
 
 /// The one-line summary in the header, for example `24 orders · 480,000 Ks`.
 class AppSummary extends StatelessWidget {
-  const AppSummary(this.parts, {super.key});
+  const AppSummary(this.parts, {super.key, this.isLoading = false});
 
   final List<String> parts;
 
+  /// Whether the numbers are not known yet.
+  final bool isLoading;
+
   @override
   Widget build(BuildContext context) {
-    // Amounts must never be cut off, so a long line shrinks instead.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Text(parts.join(' · '), maxLines: 1, style: AppText.detail),
+    return AppLoading(
+      skeleton: const SkeletonLine(AppText.detail, width: 140),
+      child: isLoading
+          ? null
+          // Amounts must never be cut off, so a long line shrinks instead.
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                parts.join(' · '),
+                maxLines: 1,
+                style: AppText.detail,
+              ),
+            ),
     );
   }
 }

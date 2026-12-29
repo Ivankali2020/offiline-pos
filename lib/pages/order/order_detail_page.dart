@@ -8,6 +8,8 @@ import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/services/receipt_builder.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/receipt_card.dart';
 import 'package:abpos/widgets/receipt_print_button.dart';
@@ -22,10 +24,8 @@ class OrderDetailPage extends StatefulWidget {
   final Order order;
 
   /// Opens the receipt of a stored order.
-  static void open(int orderId) {
-    final order = Get.find<OrderController>().orders.firstWhereOrNull(
-      (order) => order.id == orderId,
-    );
+  static Future<void> open(int orderId) async {
+    final order = await Get.find<OrderController>().findOrder(orderId);
     if (order != null) Get.to(() => OrderDetailPage(order: order));
   }
 
@@ -49,7 +49,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final hasSlip = (widget.order.imagePath ?? '').trim().isNotEmpty;
 
     return AppPage(
@@ -68,53 +67,56 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       ],
       body: FutureBuilder<List<OrderProduct>>(
         future: _itemsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        builder: (context, snapshot) => AppLoading(
+          skeleton: const _ReceiptSkeleton(),
+          child: snapshot.hasError
+              ? _buildError()
+              : snapshot.hasData
+              ? _buildBody(snapshot.data!)
+              : null,
+        ),
+      ),
+    );
+  }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'unable_to_load_order'.tr,
-                  style: theme.textTheme.titleMedium,
-                  textAlign: TextAlign.center,
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'unable_to_load_order'.tr,
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(List<OrderProduct> items) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildReceiptCard(items),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => Get.toNamed(
+                  AppRoutes.orderReturnCreate,
+                  arguments: widget.order,
                 ),
-              ),
-            );
-          }
-
-          final items = snapshot.data ?? const <OrderProduct>[];
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildReceiptCard(items),
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: () => Get.toNamed(
-                        AppRoutes.orderReturnCreate,
-                        arguments: widget.order,
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
-                      ),
-                      icon: const Icon(LucideIcons.undo2, size: 18),
-                      label: Text('create_return'.tr),
-                    ),
-                  ],
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
                 ),
+                icon: const Icon(LucideIcons.undo2, size: 18),
+                label: Text('create_return'.tr),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -234,6 +236,39 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// In the place of the receipt.
+class _ReceiptSkeleton extends StatelessWidget {
+  const _ReceiptSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: const AppCard(
+            padding: EdgeInsets.all(18),
+            child: Column(
+              spacing: AppSpace.lg,
+              children: [
+                SkeletonBox(width: 160, height: 24, radius: 4),
+                SkeletonBox(width: 120, height: 12, radius: 4),
+                Divider(),
+                SkeletonRows(count: 2),
+                Divider(),
+                SkeletonRows(count: 3),
+                Divider(),
+                SkeletonBox(width: 220, height: 60, radius: 4),
+              ],
+            ),
           ),
         ),
       ),

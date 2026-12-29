@@ -38,6 +38,7 @@ class BrandPage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredBrands.toList(),
+          isLoading: controller.isLoading.value,
           empty: AppEmptyState(
             icon: LucideIcons.tag,
             message: 'no_brands_found'.tr,

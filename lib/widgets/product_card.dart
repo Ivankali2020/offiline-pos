@@ -5,6 +5,7 @@ import 'package:abpos/utils/date_range.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/masonry_grid_view.dart';
 import 'package:flutter/material.dart';
@@ -164,17 +165,40 @@ class ProductGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (products.isEmpty) {
-      return AppEmptyState(
-        icon: LucideIcons.packageSearch,
-        message: Get.find<ProductController>().products.isEmpty
-            ? 'no_products'.tr
-            : 'no_products_found'.tr,
-      );
-    }
+    final controller = Get.find<ProductController>();
 
+    return Obx(
+      () => AppLoading(
+        skeleton: _buildGrid(
+          count: 12,
+          itemBuilder: (_) => const _ProductSkeleton(),
+          physics: const NeverScrollableScrollPhysics(),
+        ),
+        child: controller.isLoading.value
+            ? null
+            : products.isEmpty
+            ? AppEmptyState(
+                icon: LucideIcons.packageSearch,
+                message: controller.products.isEmpty
+                    ? 'no_products'.tr
+                    : 'no_products_found'.tr,
+              )
+            : _buildGrid(
+                count: products.length,
+                itemBuilder: (index) => itemBuilder(products[index]),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildGrid({
+    required int count,
+    required Widget Function(int index) itemBuilder,
+    ScrollPhysics? physics,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) => MasonryGridView(
+        physics: physics,
         // Room for the + button under the last row.
         padding: const EdgeInsets.fromLTRB(
           AppSpace.lg,
@@ -185,8 +209,30 @@ class ProductGrid extends StatelessWidget {
         crossAxisCount: (constraints.maxWidth / _cardWidth).floor().clamp(2, 6),
         crossAxisSpacing: spacing,
         mainAxisSpacing: spacing,
-        itemCount: products.length,
-        itemBuilder: (context, index) => itemBuilder(products[index]),
+        itemCount: count,
+        itemBuilder: (context, index) => itemBuilder(index),
+      ),
+    );
+  }
+}
+
+/// In the place of a [ProductCard].
+class _ProductSkeleton extends StatelessWidget {
+  const _ProductSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonLine(AppText.badge, width: 64),
+          SizedBox(height: AppSpace.sm),
+          SkeletonLine(AppText.strong, width: 120),
+          SkeletonLine(AppText.detail, width: 88),
+          SizedBox(height: AppSpace.sm),
+          SkeletonLine(AppText.strong, width: 72),
+        ],
       ),
     );
   }

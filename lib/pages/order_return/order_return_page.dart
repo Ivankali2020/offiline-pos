@@ -26,7 +26,12 @@ class OrderReturnPage extends StatelessWidget {
 
     return AppPage(
       title: 'order_returns'.tr,
-      summary: Obx(() => AppSummary(_describe(controller.filteredReturns))),
+      summary: Obx(
+        () => AppSummary(
+          _describe(controller.filteredReturns),
+          isLoading: controller.isLoading.value,
+        ),
+      ),
       search: AppSearch(
         hint: 'search_returns_hint'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
@@ -51,21 +56,20 @@ class OrderReturnPage extends StatelessWidget {
           ),
           Expanded(
             child: Obx(
-              () => controller.isLoading.value
-                  ? const Center(child: CircularProgressIndicator())
-                  : AppDateList(
-                      items: controller.filteredReturns,
-                      dateOf: (item) => item.createdAt?.toIso8601String(),
-                      describe: _describe,
-                      onRefresh: controller.loadReturns,
-                      empty: AppEmptyState(
-                        icon: LucideIcons.undo2,
-                        message: controller.returns.isEmpty
-                            ? 'no_returns_yet'.tr
-                            : 'no_matching_returns'.tr,
-                      ),
-                      itemBuilder: (item) => _ReturnCard(item: item),
-                    ),
+              () => AppDateList(
+                items: controller.filteredReturns,
+                isLoading: controller.isLoading.value,
+                dateOf: (item) => item.createdAt?.toIso8601String(),
+                describe: _describe,
+                onRefresh: controller.loadReturns,
+                empty: AppEmptyState(
+                  icon: LucideIcons.undo2,
+                  message: controller.returns.isEmpty
+                      ? 'no_returns_yet'.tr
+                      : 'no_matching_returns'.tr,
+                ),
+                itemBuilder: (item) => _ReturnCard(item: item),
+              ),
             ),
           ),
         ],

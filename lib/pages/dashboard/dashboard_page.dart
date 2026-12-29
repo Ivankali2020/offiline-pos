@@ -10,6 +10,7 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_filters.dart';
 import 'package:abpos/widgets/app_link_group.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:flutter/material.dart';
@@ -52,21 +53,26 @@ class DashboardPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpace.sm),
-          Obx(() => _buildMetrics(controller)),
+          Obx(
+            () => AppLoading(
+              skeleton: SkeletonStats(
+                count: DashboardMetric.values.length,
+                hasNote: true,
+              ),
+              child: controller.isLoading.value
+                  ? null
+                  : _buildMetrics(controller),
+            ),
+          ),
           const SizedBox(height: AppSpace.sm),
           Obx(
             () => AppSection(
               title: controller.metric.value.label,
-              child: DashboardChart(
-                buckets: controller.buckets.toList(),
-                metric: controller.metric.value,
-                onOpenOrders: (bucket) => onOpenOrders(
-                  DateRange(
-                    start: DateUtils.dateOnly(bucket.start),
-                    end: bucket.end,
-                    preset: DateRangePreset.custom,
-                  ),
-                ),
+              child: AppLoading(
+                skeleton: const SkeletonBox(height: 250),
+                child: controller.isLoading.value
+                    ? null
+                    : _buildChart(controller),
               ),
             ),
           ),
@@ -103,6 +109,20 @@ class DashboardPage extends StatelessWidget {
               Get.toNamed(AppRoutes.expenses, arguments: {'openForm': true}),
         ),
       ],
+    );
+  }
+
+  Widget _buildChart(DashboardController controller) {
+    return DashboardChart(
+      buckets: controller.buckets.toList(),
+      metric: controller.metric.value,
+      onOpenOrders: (bucket) => onOpenOrders(
+        DateRange(
+          start: DateUtils.dateOnly(bucket.start),
+          end: bucket.end,
+          preset: DateRangePreset.custom,
+        ),
+      ),
     );
   }
 
@@ -186,20 +206,23 @@ class _BestSellers extends StatelessWidget {
         ),
         child: Text('see_all'.tr),
       ),
-      child: Obx(() {
-        final items = controller.bestSellers;
-        if (items.isEmpty) {
-          return AppEmptyState(
-            icon: LucideIcons.package,
-            message: 'no_data'.tr,
-          );
-        }
-        final most = items.first.sales;
-        return Column(
-          children: [for (final item in items) _buildRow(item, most)],
-        );
-      }),
+      child: Obx(
+        () => AppLoading(
+          skeleton: const SkeletonRows(count: 5),
+          child: controller.isLoading.value
+              ? null
+              : _buildRows(controller.bestSellers.toList()),
+        ),
+      ),
     );
+  }
+
+  Widget _buildRows(List<BestSeller> items) {
+    if (items.isEmpty) {
+      return AppEmptyState(icon: LucideIcons.package, message: 'no_data'.tr);
+    }
+    final most = items.first.sales;
+    return Column(children: [for (final item in items) _buildRow(item, most)]);
   }
 
   Widget _buildRow(BestSeller item, double most) {

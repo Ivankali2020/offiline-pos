@@ -231,6 +231,9 @@ class DBProvider {
     await _ensureExpiredDateColumns(_database!);
     await _ensurePaperSizeColumn(_database!);
     await _ensureUnits(_database!);
+    for (final script in createOrderIndexes) {
+      await _database!.execute(script);
+    }
     return _database!;
   }
 

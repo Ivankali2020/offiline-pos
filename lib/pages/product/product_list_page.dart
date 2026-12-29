@@ -27,7 +27,7 @@ class ProductListPage extends StatelessWidget {
       summary: Obx(
         () => AppSummary([
           formatCount('product', controller.filteredProducts.length),
-        ]),
+        ], isLoading: controller.isLoading.value),
       ),
       search: AppSearch(
         hint: 'search_products'.tr,

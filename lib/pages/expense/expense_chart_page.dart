@@ -6,6 +6,7 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_bar_chart.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_filters.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,15 @@ class _ExpenseChartPageState extends State<ExpenseChartPage> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
+      // [_year] is chosen the first time it is read, so not before that.
+      if (_controller.isLoading.value) {
+        return AppPage(
+          title: 'expense_charts'.tr,
+          summary: const AppSummary([], isLoading: true),
+          body: const AppLoading(skeleton: _ChartSkeleton(), child: null),
+        );
+      }
+
       final years = _findYears();
       final expenses = _controller.expenses
           .where((expense) => _year == null || _yearOf(expense) == _year)
@@ -107,14 +117,7 @@ class _ExpenseChartPageState extends State<ExpenseChartPage> {
         ? [for (var y = years.last; y <= years.first; y++) _rangeOf(y)]
         : [for (var month = 1; month <= 12; month++) _rangeOf(year, month)];
     final bars = [
-      for (final period in periods)
-        _bar(
-          period,
-          expenses.where(
-            (expense) =>
-                period.contains(DateTime.tryParse(expense.createdAt ?? '')),
-          ),
-        ),
+      for (final period in periods) _bar(period, _within(period, expenses)),
     ];
 
     return AppSection(
@@ -131,7 +134,12 @@ class _ExpenseChartPageState extends State<ExpenseChartPage> {
     );
   }
 
-  ChartBar _bar(DateRange period, Iterable<Expense> expenses) {
+  static List<Expense> _within(DateRange period, List<Expense> expenses) {
+    final isInPeriod = period.toTextFilter();
+    return expenses.where((expense) => isInPeriod(expense.createdAt)).toList();
+  }
+
+  ChartBar _bar(DateRange period, List<Expense> expenses) {
     final amount = _sum(expenses);
     final start = period.start!;
     final isYear = _year == null;
@@ -174,6 +182,30 @@ class _ExpenseChartPageState extends State<ExpenseChartPage> {
 
   static double _sum(Iterable<Expense> expenses) =>
       expenses.fold(0.0, (sum, expense) => sum + expense.amount);
+}
+
+/// In the place of the chart and the categories.
+class _ChartSkeleton extends StatelessWidget {
+  const _ChartSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpace.lg),
+      children: const [
+        AppCard(
+          padding: EdgeInsets.all(AppSpace.lg),
+          child: SkeletonBox(height: 280),
+        ),
+        SizedBox(height: AppSpace.md),
+        AppCard(
+          padding: EdgeInsets.all(AppSpace.lg),
+          child: SkeletonRows(count: 5),
+        ),
+      ],
+    );
+  }
 }
 
 /// A category with a bar that compares it with the highest one.

@@ -5,6 +5,7 @@ import 'package:abpos/models/brand.dart';
 class BrandController extends GetxController {
   final BrandRepository _repository = BrandRepository();
   final RxList<Brand> brands = <Brand>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<Brand> get filteredBrands {
@@ -24,8 +25,11 @@ class BrandController extends GetxController {
   }
 
   Future<void> loadBrands() async {
-    final items = await _repository.findAll();
-    brands.assignAll(items);
+    try {
+      brands.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addBrand(Brand brand) async {

@@ -39,6 +39,7 @@ class UnitPage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredUnits.toList(),
+          isLoading: controller.isLoading.value,
           empty: AppEmptyState(
             icon: LucideIcons.ruler,
             message: 'no_units_found'.tr,

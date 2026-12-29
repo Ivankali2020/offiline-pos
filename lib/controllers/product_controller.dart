@@ -30,6 +30,7 @@ class ProductController extends GetxController {
       <int, List<Variant>>{}.obs;
   final RxMap<int, List<ProductUnit>> _unitsByProduct =
       <int, List<ProductUnit>>{}.obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   // Filter states
@@ -44,21 +45,25 @@ class ProductController extends GetxController {
   }
 
   Future<void> loadProducts() async {
-    final items = await _repository.findAll();
-    final grouped = <int, List<Variant>>{};
-    for (final variant in await _variantRepository.findAll()) {
-      grouped.putIfAbsent(variant.productId, () => []).add(variant);
-    }
+    try {
+      final items = await _repository.findAll();
+      final grouped = <int, List<Variant>>{};
+      for (final variant in await _variantRepository.findAll()) {
+        grouped.putIfAbsent(variant.productId, () => []).add(variant);
+      }
 
-    final units = <int, List<ProductUnit>>{};
-    for (final unit in await _unitRepository.findAll()) {
-      units.putIfAbsent(unit.productId, () => []).add(unit);
-    }
+      final units = <int, List<ProductUnit>>{};
+      for (final unit in await _unitRepository.findAll()) {
+        units.putIfAbsent(unit.productId, () => []).add(unit);
+      }
 
-    // The products last: their list is what the pages rebuild on.
-    _variantsByProduct.assignAll(grouped);
-    _unitsByProduct.assignAll(units);
-    products.value = items;
+      // The products last: their list is what the pages rebuild on.
+      _variantsByProduct.assignAll(grouped);
+      _unitsByProduct.assignAll(units);
+      products.value = items;
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   List<Variant> variantsOf(int? productId) {

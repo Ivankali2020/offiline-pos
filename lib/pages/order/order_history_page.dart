@@ -1,5 +1,6 @@
 import 'package:abpos/controllers/order_controller.dart';
-import 'package:abpos/models/order.dart';
+import 'package:abpos/data/repositories/order_filter.dart';
+import 'package:abpos/data/repositories/order_repository.dart';
 import 'package:abpos/pages/order/order_card.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -21,10 +22,15 @@ class OrderHistoryPage extends StatelessWidget {
 
     return AppPage(
       title: 'orders'.tr,
-      summary: Obx(() => AppSummary(_describe(controller.filteredOrders))),
+      summary: Obx(
+        () => AppSummary(
+          _describe(controller.totals.value?.values ?? const []),
+          isLoading: controller.totals.value == null,
+        ),
+      ),
       search: AppSearch(
         hint: 'search_orders_hint'.tr,
-        onChanged: (value) => controller.searchQuery.value = value,
+        onChanged: controller.search,
         canScan: true,
       ),
       body: Column(
@@ -32,8 +38,8 @@ class OrderHistoryPage extends StatelessWidget {
         children: [
           Obx(
             () => AppDateChips(
-              range: controller.dateRange.value,
-              onChanged: (range) => controller.dateRange.value = range,
+              range: controller.dateRange,
+              onChanged: controller.showRange,
               hasAll: true,
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.lg,
@@ -44,21 +50,32 @@ class OrderHistoryPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Obx(
-              () => AppDateList(
-                items: controller.filteredOrders,
-                dateOf: (order) => order.createdAt,
-                describe: _describe,
-                onRefresh: controller.loadOrders,
+            child: Obx(() {
+              // Read here, because `Obx` does not see what the rows read.
+              final totals = controller.totals.value;
+
+              return AppDateList(
+                // Another filter starts at the top again.
+                key: ValueKey(controller.shownFilter.value),
+                items: controller.items.toList(),
+                isLoading: controller.isLoading.value,
+                hasMore: controller.hasMore,
+                onLoadMore: controller.loadMore,
+                dateOf: (entry) => entry.order.createdAt,
+                describe: (entries) {
+                  final day = totals?[dayOf(entries.first.order.createdAt)];
+                  return day == null ? const [] : _describe([day]);
+                },
+                onRefresh: controller.reload,
                 empty: AppEmptyState(
                   icon: LucideIcons.receipt,
-                  message: controller.orders.isEmpty
-                      ? 'no_orders_yet'.tr
-                      : 'no_matching_orders'.tr,
+                  message: controller.isFiltered
+                      ? 'no_matching_orders'.tr
+                      : 'no_orders_yet'.tr,
                 ),
-                itemBuilder: (order) => OrderCard(order: order),
-              ),
-            ),
+                itemBuilder: (entry) => OrderCard(entry: entry),
+              );
+            }),
           ),
         ],
       ),
@@ -66,8 +83,8 @@ class OrderHistoryPage extends StatelessWidget {
   }
 }
 
-/// `2 orders`, `9,000 Ks`.
-List<String> _describe(List<Order> orders) => [
-  formatCount('order', orders.length),
-  formatMoney(orders.fold(0.0, (sum, order) => sum + order.totalPrice)),
+/// `2 orders`, `9,000 Ks` for the totals of some days.
+List<String> _describe(Iterable<OrderTotals> days) => [
+  formatCount('order', days.fold(0, (sum, day) => sum + day.count)),
+  formatMoney(days.fold(0.0, (sum, day) => sum + day.amount)),
 ];

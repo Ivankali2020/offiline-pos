@@ -9,6 +9,7 @@ typedef ExpenseTotals = ({int count, double amount});
 class ExpenseController extends GetxController {
   final ExpenseRepository _repository = ExpenseRepository();
   final RxList<Expense> expenses = <Expense>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
   final Rx<DateRange> dateRange = DateRange.all.obs;
 
@@ -28,14 +29,14 @@ class ExpenseController extends GetxController {
     final query = searchQuery.value.trim().toLowerCase();
     bool matches(String? value) =>
         value?.toLowerCase().contains(query) ?? false;
-    final range = dateRange.value;
+    final isInRange = dateRange.value.toTextFilter();
     final type = this.type.value;
     final categoryId = this.categoryId.value;
 
     return expenses
         .where(
           (expense) =>
-              range.contains(DateTime.tryParse(expense.createdAt ?? '')) &&
+              isInRange(expense.createdAt) &&
               (type == null || expense.transactionType == type) &&
               (categoryId == null || expense.categoryId == categoryId) &&
               (query.isEmpty ||
@@ -60,9 +61,13 @@ class ExpenseController extends GetxController {
   }
 
   Future<void> loadExpenses() async {
-    final items = await _repository.findAll();
-    dateRange.value = dateRange.value.upToDate;
-    expenses.assignAll(items);
+    try {
+      final items = await _repository.findAll();
+      dateRange.value = dateRange.value.upToDate;
+      expenses.assignAll(items);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addExpense(Expense expense) async {

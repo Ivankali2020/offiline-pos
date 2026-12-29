@@ -6,6 +6,7 @@ import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/confirm_delete.dart';
@@ -32,6 +33,8 @@ class PaymentPage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredPayments.toList(),
+          isLoading: controller.isLoading.value,
+          skeletonCard: const SkeletonRecord(),
           onRefresh: controller.loadData,
           empty: AppEmptyState(
             icon: LucideIcons.wallet,

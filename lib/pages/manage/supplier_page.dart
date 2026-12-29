@@ -7,6 +7,7 @@ import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_record_card.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -29,7 +30,12 @@ class SupplierPage extends StatelessWidget {
 
     return AppPage(
       title: 'suppliers'.tr,
-      summary: Obx(() => AppSummary(_describe(controller.filteredSuppliers))),
+      summary: Obx(
+        () => AppSummary(
+          _describe(controller.filteredSuppliers),
+          isLoading: controller.isLoading.value,
+        ),
+      ),
       search: AppSearch(
         hint: 'search_suppliers'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
@@ -38,6 +44,8 @@ class SupplierPage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredSuppliers.toList(),
+          isLoading: controller.isLoading.value,
+          skeletonCard: const SkeletonRecord(),
           onRefresh: controller.loadSuppliers,
           empty: AppEmptyState(
             icon: LucideIcons.truck,

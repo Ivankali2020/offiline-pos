@@ -56,6 +56,7 @@ class AttributePage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredAttributes.toList(),
+          isLoading: controller.isLoading.value,
           onRefresh: controller.loadAttributes,
           empty: AppEmptyState(
             icon: LucideIcons.listTree,

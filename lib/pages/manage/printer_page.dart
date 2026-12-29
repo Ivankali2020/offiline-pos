@@ -35,6 +35,7 @@ class PrinterPage extends StatelessWidget {
       body: Obx(
         () => AppListView(
           items: controller.filteredPrinters.toList(),
+          isLoading: controller.isLoading.value,
           onRefresh: controller.loadPrinters,
           empty: AppEmptyState(
             icon: LucideIcons.printer,

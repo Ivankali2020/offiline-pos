@@ -6,6 +6,7 @@ import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
@@ -57,11 +58,14 @@ class _OrderReturnDetailPageState extends State<OrderReturnDetailPage> {
                 onPressed: () => _delete(item),
               ),
           ],
-          body: item != null
-              ? _buildBody(item)
-              : snapshot.connectionState == ConnectionState.done
-              ? AppEmptyState(icon: LucideIcons.undo2, message: 'no_data'.tr)
-              : const Center(child: CircularProgressIndicator()),
+          body: AppLoading(
+            skeleton: const _DetailSkeleton(),
+            child: item != null
+                ? _buildBody(item)
+                : snapshot.connectionState == ConnectionState.done
+                ? AppEmptyState(icon: LucideIcons.undo2, message: 'no_data'.tr)
+                : null,
+          ),
         );
       },
     );
@@ -105,6 +109,32 @@ class _OrderReturnDetailPageState extends State<OrderReturnDetailPage> {
                 ],
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SingleChildScrollView(
+      padding: EdgeInsets.all(AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.md,
+        children: [
+          SkeletonStats(count: 2),
+          AppCard(
+            padding: EdgeInsets.all(AppSpace.lg),
+            child: SkeletonRows(count: 3),
+          ),
+          AppCard(
+            padding: EdgeInsets.all(AppSpace.lg),
+            child: SkeletonRows(count: 2),
           ),
         ],
       ),

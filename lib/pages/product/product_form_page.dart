@@ -23,6 +23,7 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_guide.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/confirm_action.dart';
 import 'package:abpos/widgets/form/add_button.dart';
@@ -309,34 +310,39 @@ class _ProductFormPageState extends State<ProductFormPage> {
         actionLabel: 'save'.tr,
         onPressed: _isLoading || _isSaving ? null : _save,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              // Not a ListView: that drops fields out of view, and they would
-              // not be checked when saving.
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.md,
-                  children: [
-                    _buildBasics(),
-                    if (_hasVariant)
-                      _buildVariants()
-                    else ...[
-                      _buildUnits(),
-                      _buildInventory(),
-                      AppSection(
-                        title: 'attributes'.tr,
-                        child: AttributeFields(drafts: _attributes),
-                      ),
-                    ],
-                    _buildMore(),
-                  ],
-                ),
+      body: AppLoading(
+        skeleton: const SkeletonForm(),
+        child: _isLoading ? null : _buildForm(),
+      ),
+    );
+  }
+
+  Widget _buildForm() {
+    return Form(
+      key: _formKey,
+      // Not a ListView: that drops fields out of view, and they would
+      // not be checked when saving.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.md,
+          children: [
+            _buildBasics(),
+            if (_hasVariant)
+              _buildVariants()
+            else ...[
+              _buildUnits(),
+              _buildInventory(),
+              AppSection(
+                title: 'attributes'.tr,
+                child: AttributeFields(drafts: _attributes),
               ),
-            ),
+            ],
+            _buildMore(),
+          ],
+        ),
+      ),
     );
   }
 

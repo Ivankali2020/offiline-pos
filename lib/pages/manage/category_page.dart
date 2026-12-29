@@ -46,6 +46,7 @@ class CategoryPage extends StatelessWidget {
 
         return AppListView(
           items: controller.filteredCategories.toList(),
+          isLoading: controller.isLoading.value,
           onRefresh: controller.loadCategories,
           empty: AppEmptyState(
             icon: LucideIcons.layers,

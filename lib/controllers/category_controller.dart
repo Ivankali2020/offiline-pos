@@ -5,6 +5,7 @@ import 'package:abpos/models/category.dart';
 class CategoryController extends GetxController {
   final CategoryRepository _repository = CategoryRepository();
   final RxList<Category> categories = <Category>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   List<Category> get filteredCategories {
@@ -24,8 +25,11 @@ class CategoryController extends GetxController {
   }
 
   Future<void> loadCategories() async {
-    final items = await _repository.findAll();
-    categories.assignAll(items);
+    try {
+      categories.assignAll(await _repository.findAll());
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<void> addCategory(Category category) async {

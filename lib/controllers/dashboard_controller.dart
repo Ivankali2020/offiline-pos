@@ -41,6 +41,12 @@ class DashboardBucket {
 class DashboardController extends GetxController {
   final DashboardRepository _repository = DashboardRepository();
 
+  /// Until the numbers of the period are here for the first time.
+  final RxBool isLoading = true.obs;
+
+  /// The same for the all-time totals.
+  final RxBool isLoadingTotals = true.obs;
+
   // All-time totals.
   final RxInt totalOrders = 0.obs;
   final RxDouble totalSales = 0.0.obs;
@@ -73,9 +79,16 @@ class DashboardController extends GetxController {
   double get profitMinusExpenses => totalProfit.value - totalAllExpenses.value;
 
   Future<void> loadMetrics() async {
-    // Home shows the period, so it goes first.
-    await loadPeriod();
+    try {
+      // Home shows the period, so it goes first.
+      await loadPeriod();
+      await _loadTotals();
+    } finally {
+      isLoadingTotals.value = false;
+    }
+  }
 
+  Future<void> _loadTotals() async {
     final results = await Future.wait<dynamic>([
       _repository.countOrders(),
       _repository.totalSales(),
@@ -101,6 +114,15 @@ class DashboardController extends GetxController {
 
   Future<void> loadPeriod() async {
     final current = range.value = range.value.upToDate;
+    try {
+      await _loadPeriod(current);
+    } finally {
+      // Otherwise a newer load is still busy.
+      if (identical(current, range.value)) isLoading.value = false;
+    }
+  }
+
+  Future<void> _loadPeriod(DateRange current) async {
     final start = current.start, end = current.end;
     final byHour = start != null && start == end;
     final before = current.previous;

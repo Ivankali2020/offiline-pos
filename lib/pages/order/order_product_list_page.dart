@@ -1,4 +1,6 @@
 import 'package:abpos/controllers/order_product_controller.dart';
+import 'package:abpos/data/repositories/order_filter.dart';
+import 'package:abpos/data/repositories/order_product_repository.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/theme/app_theme.dart';
@@ -23,16 +25,16 @@ class OrderProductListPage extends StatelessWidget {
     return AppPage(
       title: 'order_products'.tr,
       summary: Obx(() {
-        final items = controller.filteredOrderProducts;
-        final profit = items.fold(0.0, (sum, item) => sum + item.netProfit);
+        final days = controller.totals.value?.values ?? const <SoldTotals>[];
+        final profit = days.fold(0.0, (sum, day) => sum + day.profit);
         return AppSummary([
-          ..._describe(items),
+          ..._describe(days),
           'profit_amount'.trParams({'amount': formatMoney(profit)}),
-        ]);
+        ], isLoading: controller.totals.value == null);
       }),
       search: AppSearch(
         hint: 'search_order_products'.tr,
-        onChanged: (value) => controller.searchQuery.value = value,
+        onChanged: controller.search,
         canScan: true,
       ),
       body: Column(
@@ -40,8 +42,8 @@ class OrderProductListPage extends StatelessWidget {
         children: [
           Obx(
             () => AppDateChips(
-              range: controller.dateRange.value,
-              onChanged: (range) => controller.dateRange.value = range,
+              range: controller.dateRange,
+              onChanged: controller.showRange,
               hasAll: true,
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.lg,
@@ -52,21 +54,30 @@ class OrderProductListPage extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Obx(
-              () => controller.isLoading.value
-                  ? const Center(child: CircularProgressIndicator())
-                  : AppDateList(
-                      items: controller.filteredOrderProducts,
-                      dateOf: (item) => item.orderedAt,
-                      describe: _describe,
-                      onRefresh: controller.loadOrderProducts,
-                      empty: AppEmptyState(
-                        icon: LucideIcons.shoppingBag,
-                        message: 'no_order_products'.tr,
-                      ),
-                      itemBuilder: (item) => _SoldItemCard(item: item),
-                    ),
-            ),
+            child: Obx(() {
+              // Read here, because `Obx` does not see what the rows read.
+              final totals = controller.totals.value;
+
+              return AppDateList(
+                // Another filter starts at the top again.
+                key: ValueKey(controller.shownFilter.value),
+                items: controller.items.toList(),
+                isLoading: controller.isLoading.value,
+                hasMore: controller.hasMore,
+                onLoadMore: controller.loadMore,
+                dateOf: (item) => item.orderedAt,
+                describe: (items) {
+                  final day = totals?[dayOf(items.first.orderedAt)];
+                  return day == null ? const [] : _describe([day]);
+                },
+                onRefresh: controller.reload,
+                empty: AppEmptyState(
+                  icon: LucideIcons.shoppingBag,
+                  message: 'no_order_products'.tr,
+                ),
+                itemBuilder: (item) => _SoldItemCard(item: item),
+              );
+            }),
           ),
         ],
       ),
@@ -74,10 +85,10 @@ class OrderProductListPage extends StatelessWidget {
   }
 }
 
-/// `5 items`, `9,000 Ks`.
-List<String> _describe(List<OrderProduct> items) => [
-  formatCount('item', items.fold(0, (sum, item) => sum + item.quantity)),
-  formatMoney(items.fold(0.0, (sum, item) => sum + item.total)),
+/// `5 items`, `9,000 Ks` for the totals of some days.
+List<String> _describe(Iterable<SoldTotals> days) => [
+  formatCount('item', days.fold(0, (sum, day) => sum + day.quantity)),
+  formatMoney(days.fold(0.0, (sum, day) => sum + day.amount)),
 ];
 
 class _SoldItemCard extends StatelessWidget {

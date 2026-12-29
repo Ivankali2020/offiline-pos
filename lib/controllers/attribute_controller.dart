@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 class AttributeController extends GetxController {
   final AttributeRepository _repository = AttributeRepository();
   final RxList<Attribute> attributes = <Attribute>[].obs;
+  final RxBool isLoading = true.obs;
   final RxString searchQuery = ''.obs;
 
   /// The values of every attribute, by its id.
@@ -34,9 +35,13 @@ class AttributeController extends GetxController {
   }
 
   Future<void> loadAttributes() async {
-    final items = await _repository.findAll();
-    _values.assignAll(await _repository.findValues());
-    attributes.assignAll(items);
+    try {
+      final items = await _repository.findAll();
+      _values.assignAll(await _repository.findValues());
+      attributes.assignAll(items);
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   Future<List<AttributeValue>> loadValuesForAttribute(int id) {

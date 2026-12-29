@@ -45,10 +45,10 @@ class AppRefreshService {
       futures.add(Get.find<UnitController>().loadUnits());
     }
     if (Get.isRegistered<OrderController>()) {
-      futures.add(Get.find<OrderController>().loadOrders());
+      futures.add(Get.find<OrderController>().reload());
     }
     if (Get.isRegistered<OrderProductController>()) {
-      futures.add(Get.find<OrderProductController>().loadOrderProducts());
+      futures.add(Get.find<OrderProductController>().reload());
     }
     if (Get.isRegistered<OrderReturnController>()) {
       futures.add(Get.find<OrderReturnController>().loadReturns());

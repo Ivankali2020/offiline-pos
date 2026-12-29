@@ -1,5 +1,5 @@
-import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
+import 'package:abpos/data/repositories/order_repository.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -14,13 +14,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// One order of the Orders tab: who bought, how it was paid, and what it earned.
 class OrderCard extends StatelessWidget {
-  const OrderCard({super.key, required this.order});
+  const OrderCard({super.key, required this.entry});
 
-  final Order order;
+  final OrderEntry entry;
+
+  Order get order => entry.order;
 
   @override
   Widget build(BuildContext context) {
-    final summary = Get.find<OrderController>().summaryOf(order);
+    final summary = entry.summary;
     final payment = Get.find<PaymentController>().payments.firstWhereOrNull(
       (payment) => payment.id == order.paymentId,
     );

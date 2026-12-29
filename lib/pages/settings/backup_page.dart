@@ -8,6 +8,7 @@ import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_busy.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_link_group.dart';
+import 'package:abpos/widgets/app_loading.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/confirm_action.dart';
 import 'package:file_picker/file_picker.dart';
@@ -107,7 +108,16 @@ class _BackupPageState extends State<BackupPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpace.lg),
             children: [
-              _LastBackup(backups.firstOrNull),
+              AppLoading(
+                skeleton: const AppCard(
+                  padding: EdgeInsets.all(AppSpace.lg),
+                  child: SkeletonRow(),
+                ),
+                // Not "no backup yet" before that is known.
+                child: _controller.isLoading.value
+                    ? null
+                    : _LastBackup(backups.firstOrNull),
+              ),
               const SizedBox(height: AppSpace.lg),
               AppLinkGroup(
                 title: 'data'.tr,
