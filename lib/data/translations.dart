@@ -744,7 +744,12 @@ class AppTranslations extends Translations {
       'expense': 'Expense',
       'capital': 'Capital',
       'drawing': 'Drawing',
-      'profit_minus_expenses': 'Profit - Expenses',
+      'lost_returns': 'Returns not put back in stock',
+      'profit_after_drawings': 'Left after drawing',
+      'stock_now': 'Stock now',
+      'pieces_in_stock': 'Pieces in stock',
+      'stock_buy_value': 'Total at buy price',
+      'stock_sell_value': 'Total at sell price',
 
       // Features and their guides
       'features': 'Features',
@@ -1661,7 +1666,12 @@ class AppTranslations extends Translations {
       'expense': 'ကုန်ကျစရိတ်',
       'capital': 'ရင်းနှီးငွေ',
       'drawing': 'ကိုယ်ပိုင်သုံးစွဲငွေ',
-      'profit_minus_expenses': 'အမြတ် - ကုန်ကျစရိတ်အားလုံး',
+      'lost_returns': 'စတော့ပြန်မထည့်သော ပြန်အမ်းငွေ',
+      'profit_after_drawings': 'ကိုယ်ပိုင်သုံးစွဲငွေ နုတ်ပြီး ကျန်ငွေ',
+      'stock_now': 'လက်ရှိ လက်ကျန်',
+      'pieces_in_stock': 'လက်ကျန် အရေအတွက်',
+      'stock_buy_value': 'ဝယ်ဈေးဖြင့် စုစုပေါင်း',
+      'stock_sell_value': 'ရောင်းဈေးဖြင့် စုစုပေါင်း',
 
       // Features and their guides
       'features': 'လုပ်ဆောင်ချက်များ',

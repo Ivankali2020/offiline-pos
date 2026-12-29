@@ -44,20 +44,6 @@ class DashboardController extends GetxController {
   /// Until the numbers of the period are here for the first time.
   final RxBool isLoading = true.obs;
 
-  /// The same for the all-time totals.
-  final RxBool isLoadingTotals = true.obs;
-
-  // All-time totals.
-  final RxInt totalOrders = 0.obs;
-  final RxDouble totalSales = 0.0.obs;
-  final RxDouble totalProfit = 0.0.obs;
-  final RxDouble totalReturns = 0.0.obs;
-  final RxDouble totalExpenses = 0.0.obs;
-  final RxDouble totalCapital = 0.0.obs;
-  final RxDouble totalAllExpenses = 0.0.obs;
-  final RxInt productsInStock = 0.obs;
-  final RxInt totalProducts = 0.obs;
-
   // The chosen period. The cards and the chart use the same numbers.
   final Rx<DateRange> range = DateRange.of(DateRangePreset.thisMonth).obs;
   final Rx<DashboardMetric> metric = DashboardMetric.sales.obs;
@@ -68,48 +54,34 @@ class DashboardController extends GetxController {
   final Rxn<DashboardTotals> previousTotals = Rxn<DashboardTotals>();
   final RxList<BestSeller> bestSellers = <BestSeller>[].obs;
 
+  // The Overview page has its own dates.
+  final Rx<DateRange> overviewRange = DateRange.all.obs;
+
+  /// Null until they are loaded for the first time.
+  final Rxn<OverviewTotals> overview = Rxn<OverviewTotals>();
+
   @override
   void onInit() {
     super.onInit();
     loadMetrics();
   }
 
-  double get actualProfit =>
-      totalProfit.value - (totalExpenses.value + totalCapital.value);
-  double get profitMinusExpenses => totalProfit.value - totalAllExpenses.value;
-
   Future<void> loadMetrics() async {
-    try {
-      // Home shows the period, so it goes first.
-      await loadPeriod();
-      await _loadTotals();
-    } finally {
-      isLoadingTotals.value = false;
-    }
+    // Home shows the period, so it goes first.
+    await loadPeriod();
+    await loadOverview();
   }
 
-  Future<void> _loadTotals() async {
-    final results = await Future.wait<dynamic>([
-      _repository.countOrders(),
-      _repository.totalSales(),
-      _repository.totalProfit(),
-      _repository.totalExpenses(),
-      _repository.itemsInStock(),
-      _repository.countProducts(),
-      _repository.totalCapital(),
-      _repository.totalAllExpenses(),
-      _repository.totalReturnAmount(),
-    ]);
+  Future<void> loadOverview() async {
+    final current = overviewRange.value = overviewRange.value.upToDate;
+    final totals = await _repository.overview(current);
+    // Otherwise a newer load has the right numbers.
+    if (identical(current, overviewRange.value)) overview.value = totals;
+  }
 
-    totalOrders.value = results[0] as int;
-    totalSales.value = results[1] as double;
-    totalReturns.value = results[8] as double;
-    totalProfit.value = (results[2] as double) - totalReturns.value;
-    totalExpenses.value = results[3] as double;
-    productsInStock.value = results[4] as int;
-    totalProducts.value = results[5] as int;
-    totalCapital.value = results[6] as double;
-    totalAllExpenses.value = results[7] as double;
+  Future<void> showOverviewRange(DateRange range) {
+    overviewRange.value = range;
+    return loadOverview();
   }
 
   Future<void> loadPeriod() async {

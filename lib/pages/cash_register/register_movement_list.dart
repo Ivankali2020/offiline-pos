@@ -4,7 +4,6 @@ import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/data/repositories/order_filter.dart' show dayOf;
 import 'package:abpos/models/cash_register.dart';
 import 'package:abpos/models/register_movement.dart';
-import 'package:abpos/pages/cash_register/register_report.dart';
 import 'package:abpos/pages/order/order_detail_page.dart';
 import 'package:abpos/pages/purchase/purchase_detail_page.dart';
 import 'package:abpos/theme/app_theme.dart';

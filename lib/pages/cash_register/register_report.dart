@@ -8,10 +8,6 @@ import 'package:abpos/widgets/app_details.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-/// `+85,000 Ks` for what came in and `-5,000 Ks` for what went out.
-String formatSigned(double amount) =>
-    '${amount > 0 ? '+' : ''}${formatMoney(amount)}';
-
 /// What a count says about the drawer.
 enum RegisterResult {
   correct(AppColors.success),

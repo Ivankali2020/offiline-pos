@@ -17,6 +17,10 @@ String currencySymbol() {
 /// `12,000 Ks`. Printed receipts format their own amounts.
 String formatMoney(num value) => '${formatNumber(value)} ${currencySymbol()}';
 
+/// `+85,000 Ks` for what came in and `-5,000 Ks` for what went out.
+String formatSigned(double amount) =>
+    '${amount > 0 ? '+' : ''}${formatMoney(amount)}';
+
 /// `2 × 1,300 Ks`, or `2 Strip × 1,300 Ks` for a product with units.
 String formatPricedQuantity(int quantity, double price, String? unit) =>
     '${[quantity, ?unit].join(' ')} × ${formatMoney(price)}';

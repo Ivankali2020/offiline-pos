@@ -1,5 +1,7 @@
 import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/data/repositories/paid_shares.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
+import 'package:abpos/utils/date_range.dart';
 import 'package:sqflite/sqflite.dart';
 
 class DashboardTotals {
@@ -37,94 +39,161 @@ class BestSeller {
   final double sales;
 }
 
+/// How many base units there are, and what they are worth at both prices.
+typedef StockValue = ({int pieces, double buyValue, double sellValue});
+
+/// The numbers of the Overview page.
+class OverviewTotals {
+  const OverviewTotals({
+    required this.sales,
+    required this.orders,
+    required this.tax,
+    required this.grossProfit,
+    required this.lostReturns,
+    required this.expenses,
+    required this.capital,
+    required this.drawings,
+    required this.products,
+    required this.stock,
+  });
+
+  final double sales;
+  final int orders;
+  final double tax;
+  final double grossProfit;
+
+  /// Refunds of products that did not go back to the stock.
+  final double lostReturns;
+  final double expenses;
+  final double capital;
+  final double drawings;
+
+  /// What the shop has now, whatever the dates are.
+  final int products;
+  final StockValue stock;
+
+  double get actualProfit => grossProfit - lostReturns - expenses - capital;
+  double get profitAfterDrawings => actualProfit - drawings;
+}
+
 class DashboardRepository {
-  Future<int> countOrders() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery('SELECT COUNT(*) AS count FROM orders');
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
+  Future<OverviewTotals> overview(DateRange range) async {
+    final expenses = await totalExpenses(range);
+    final capital = await totalCapital(range);
 
-  Future<double> totalSales() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      'SELECT IFNULL(SUM(total_price), 0) AS total FROM orders',
+    return OverviewTotals(
+      sales: await totalSales(range),
+      orders: await countOrders(range),
+      tax: await totalTax(range),
+      grossProfit: await totalProfit(range),
+      lostReturns: await totalReturnAmount(range),
+      expenses: expenses,
+      capital: capital,
+      drawings: await totalAllExpenses(range) - expenses - capital,
+      products: await countProducts(),
+      stock: await stockValue(),
     );
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
   }
 
-  Future<double> totalProfit() async {
+  /// The sum of [value] over the rows of [table] with a [date] in [range].
+  Future<double> _sum(
+    String value,
+    String table,
+    DateRange range, {
+    String date = 'created_at',
+    String filter = '',
+  }) async {
     final db = await DBProvider.instance.database;
-    final result = await db.rawQuery('''
-      SELECT IFNULL(SUM($netProfit), 0) AS total
-      FROM order_products op
-      JOIN $paidShares s ON s.order_id = op.order_id
-      ''');
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
-  }
-
-  Future<double> totalExpenses() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      "SELECT IFNULL(SUM(amount), 0) AS total FROM expanses WHERE transaction_type = 'expense'",
+    final args = <Object?>[];
+    final where = _buildDateRangeWhereClause(
+      args,
+      startDate: range.start,
+      endDate: range.end,
+      column: date,
     );
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
+    final rows = await db.rawQuery('''
+      SELECT IFNULL(SUM($value), 0) AS total
+      FROM $table
+      ${where.isEmpty ? 'WHERE 1 = 1' : where} $filter
+      ''', args);
+    return (rows.single['total'] as num).toDouble();
   }
 
-  Future<double> totalCapital() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      "SELECT IFNULL(SUM(amount), 0) AS total FROM expanses WHERE transaction_type = 'capital'",
-    );
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
-  }
+  Future<int> countOrders([DateRange range = DateRange.all]) async =>
+      (await _sum('1', 'orders', range)).toInt();
 
-  Future<double> totalAllExpenses() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      "SELECT IFNULL(SUM(amount), 0) AS total FROM expanses",
-    );
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
-  }
+  Future<double> totalSales([DateRange range = DateRange.all]) =>
+      _sum('total_price', 'orders', range);
 
-  Future<double> totalReturnAmount() async {
-    final db = await DBProvider.instance.database;
-    final result = await db.rawQuery(
-      'SELECT IFNULL(SUM(total_refund_amount), 0) AS total FROM order_return_products WHERE is_restocked = 0',
-    );
-    if (result.isEmpty || result.first['total'] == null) {
-      return 0.0;
-    }
-    return double.tryParse(result.first['total'].toString()) ?? 0.0;
-  }
+  /// A return does not lower it, because the tax is not refunded.
+  Future<double> totalTax([DateRange range = DateRange.all]) =>
+      _sum('tax_price', 'orders', range);
 
-  Future<int> itemsInStock() async {
+  Future<double> totalProfit([DateRange range = DateRange.all]) => _sum(
+    netProfit,
+    'order_products op JOIN orders o ON o.id = op.order_id '
+    'JOIN $paidShares s ON s.order_id = o.id',
+    range,
+    date: 'o.created_at',
+  );
+
+  Future<double> totalExpenses([DateRange range = DateRange.all]) => _sum(
+    'amount',
+    'expanses',
+    range,
+    filter: "AND transaction_type = 'expense'",
+  );
+
+  Future<double> totalCapital([DateRange range = DateRange.all]) => _sum(
+    'amount',
+    'expanses',
+    range,
+    filter: "AND transaction_type = 'capital'",
+  );
+
+  /// With the capital and the drawings.
+  Future<double> totalAllExpenses([DateRange range = DateRange.all]) =>
+      _sum('amount', 'expanses', range);
+
+  /// Only of products that did not go back to the stock.
+  Future<double> totalReturnAmount([DateRange range = DateRange.all]) => _sum(
+    'rp.total_refund_amount',
+    'order_return_products rp JOIN order_returns r ON r.id = rp.order_return_id',
+    range,
+    date: 'r.created_at',
+    filter: 'AND rp.is_restocked = 0',
+  );
+
+  /// Everything in stock. A batch can have other prices than its product.
+  Future<StockValue> stockValue() async {
     final db = await DBProvider.instance.database;
-    final result = await db.rawQuery('''
+    final stock = await StockRepository.usesBatches(db)
+        ? '''
+          SELECT quantity_left AS quantity, buy_price, sell_price
+          FROM product_batches
+          '''
+        : '''
+          SELECT stock_quantity AS quantity, buy_price, sell_price
+          FROM products WHERE has_variant = 0
+          UNION ALL
+          SELECT v.stock_quantity, v.buy_price, v.sell_price
+          FROM variants v
+          JOIN products p ON p.id = v.product_id
+          WHERE p.has_variant = 1
+          ''';
+    final rows = await db.rawQuery('''
       SELECT
-        (SELECT IFNULL(SUM(stock_quantity), 0)
-         FROM products WHERE has_variant = 0)
-        +
-        (SELECT IFNULL(SUM(v.stock_quantity), 0)
-         FROM variants v
-         JOIN products p ON p.id = v.product_id
-         WHERE p.has_variant = 1) AS stock
+        IFNULL(SUM(quantity), 0) AS pieces,
+        IFNULL(SUM(quantity * buy_price), 0) AS buy_value,
+        IFNULL(SUM(quantity * sell_price), 0) AS sell_value
+      FROM ($stock)
       ''');
-    return Sqflite.firstIntValue(result) ?? 0;
+    final row = rows.single;
+    return (
+      pieces: row['pieces'] as int,
+      buyValue: (row['buy_value'] as num).toDouble(),
+      sellValue: (row['sell_value'] as num).toDouble(),
+    );
   }
 
   Future<int> countProducts() async {
