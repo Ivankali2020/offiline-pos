@@ -57,7 +57,11 @@ class _MainShellState extends State<MainShell> {
       icon: LucideIcons.history,
       page: const OrderHistoryPage(),
     ),
-    (label: 'tab_more', icon: LucideIcons.menu, page: const MorePage()),
+    (
+      label: 'tab_more',
+      icon: LucideIcons.menu,
+      page: MorePage(onOpenHome: () => _select(0)),
+    ),
   ];
 
   int _index = 0;

@@ -183,38 +183,7 @@ class DBProvider {
   }
 
   Future<void> _onCreate(Database db, int version) async {
-    final createScripts = [
-      createSellerTable,
-      createRegionTable,
-      createTownshipTable,
-      createCategoryTable,
-      createBrandTable,
-      createSupplierTable,
-      createPaymentTable,
-      createPaymentAccountTable,
-      createUnitTable,
-      createProductTable,
-      createProductUnitTable,
-      createVariantTable,
-      createOrderTable,
-      createOrderProductTable,
-      createOrderReturnTable,
-      createOrderReturnProductsTable,
-      createPurchaseTable,
-      createPurchaseProductTable,
-      createPurchasePaymentTable,
-      createExpenseCategoryTable,
-      createExpenseTable,
-      createPrinterTable,
-      createSettingsTable,
-      createExportTable,
-      createImportTable,
-      createAttributeTable,
-      createAttributeValueTable,
-      createProductAttributeValueTable,
-    ];
-
-    for (final script in createScripts) {
+    for (final script in createTables) {
       await db.execute(script);
     }
 

@@ -1,24 +1,28 @@
+import 'package:abpos/controllers/sample_data_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
-import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/sample/sample_data_service.dart';
+import 'package:abpos/pages/more/sample_shop_sheet.dart';
 import 'package:abpos/routes/app_routes.dart';
-import 'package:abpos/services/app_refresh_service.dart';
 import 'package:abpos/theme/app_theme.dart';
+import 'package:abpos/widgets/app_busy.dart';
 import 'package:abpos/widgets/app_link_group.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/confirm_action.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Links to every page that has no tab of its own.
 class MorePage extends StatelessWidget {
-  const MorePage({super.key});
+  const MorePage({super.key, required this.onOpenHome});
+
+  final VoidCallback onOpenHome;
 
   @override
   Widget build(BuildContext context) {
     final updates = Get.find<UpdateController>();
+    final samples = Get.put(SampleDataController());
     final groups = [
       AppLinkGroup(
         title: 'catalog'.tr,
@@ -73,13 +77,11 @@ class MorePage extends StatelessWidget {
               onTap: () => Get.toNamed(AppRoutes.update),
               trailing: _buildUpdateStatus(updates),
             ),
-            // Deletes everything, so it must never reach a shop.
-            if (kDebugMode)
+            if (samples.isOffered)
               AppLink(
-                label: 'test_seed'.tr,
-                icon: LucideIcons.database,
-                isDestructive: true,
-                onTap: () => _confirmTestSeed(context),
+                label: 'sample_try'.tr,
+                icon: LucideIcons.store,
+                onTap: () => _trySample(context, samples),
               ),
           ],
         ),
@@ -88,11 +90,16 @@ class MorePage extends StatelessWidget {
 
     return AppPage(
       title: 'tab_more'.tr,
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        itemCount: groups.length,
-        separatorBuilder: (_, _) => const SizedBox(height: AppSpace.lg),
-        itemBuilder: (_, index) => groups[index],
+      body: Obx(
+        () => AppBusy(
+          isBusy: samples.isBusy.value,
+          child: ListView.separated(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            itemCount: groups.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.lg),
+            itemBuilder: (_, index) => groups[index],
+          ),
+        ),
       ),
     );
   }
@@ -110,18 +117,42 @@ class MorePage extends StatelessWidget {
     return Text('v${updates.currentVersion.value}', style: AppText.detail);
   }
 
-  static Future<void> _confirmTestSeed(BuildContext context) async {
-    final confirmed = await confirmAction(
-      context,
-      title: 'reset_seed_title'.tr,
-      message: 'reset_seed_content'.tr,
-      confirmLabel: 'reset'.tr,
-      isDestructive: true,
-    );
-    if (confirmed != true) return;
+  Future<void> _trySample(
+    BuildContext context,
+    SampleDataController samples,
+  ) async {
+    final shop = await SampleShopSheet.show(context);
+    if (shop == null || !context.mounted) return;
 
-    await DBProvider.instance.resetAndSeedDatabase();
-    await AppRefreshService.refreshAll();
-    Get.snackbar('test_seed_complete'.tr, 'test_seed_success'.tr);
+    var replaceAll = false;
+    if (samples.canReplace && !await samples.isShopEmpty()) {
+      if (!context.mounted) return;
+      final confirmed = await confirmAction(
+        context,
+        title: 'sample_replace_title'.tr,
+        message: 'sample_replace_warning'.tr,
+        confirmLabel: 'sample_replace'.tr,
+        isDestructive: true,
+      );
+      if (confirmed != true) return;
+      replaceAll = true;
+    }
+
+    try {
+      await samples.create(shop, replaceAll: replaceAll);
+      onOpenHome();
+      Get.snackbar('sample_ready'.tr, 'sample_ready_text'.tr);
+    } on ShopNotEmptyException {
+      Get.snackbar('sample_not_empty'.tr, 'sample_not_empty_text'.tr);
+    } catch (error, stack) {
+      debugPrint('Creating the sample data failed: $error\n$stack');
+      Get.snackbar(
+        'sample_failed'.tr,
+        'sample_failed_text'.trParams({
+          'backup': 'backup_restore'.tr,
+          'reset': 'reset_all_data'.tr,
+        }),
+      );
+    }
   }
 }

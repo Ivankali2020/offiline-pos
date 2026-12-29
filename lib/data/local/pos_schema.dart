@@ -1,3 +1,35 @@
+/// Every table, in an order in which each one only refers to those before it.
+const List<String> createTables = [
+  createSellerTable,
+  createRegionTable,
+  createTownshipTable,
+  createCategoryTable,
+  createBrandTable,
+  createSupplierTable,
+  createPaymentTable,
+  createPaymentAccountTable,
+  createUnitTable,
+  createProductTable,
+  createProductUnitTable,
+  createVariantTable,
+  createOrderTable,
+  createOrderProductTable,
+  createOrderReturnTable,
+  createOrderReturnProductsTable,
+  createPurchaseTable,
+  createPurchaseProductTable,
+  createPurchasePaymentTable,
+  createExpenseCategoryTable,
+  createExpenseTable,
+  createPrinterTable,
+  createSettingsTable,
+  createExportTable,
+  createImportTable,
+  createAttributeTable,
+  createAttributeValueTable,
+  createProductAttributeValueTable,
+];
+
 const String createSellerTable = '''
 CREATE TABLE sellers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
