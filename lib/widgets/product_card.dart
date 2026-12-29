@@ -41,6 +41,10 @@ class ProductCard extends StatelessWidget {
   /// Shown when given.
   final String? expiredDate;
 
+  // Two lines of Burmese need more room than the theme gives them.
+  static final _nameStyle = AppText.strong.copyWith(height: 1.6);
+  static final _detailStyle = AppText.detail.copyWith(height: 1.6);
+
   @override
   Widget build(BuildContext context) {
     final detail = [
@@ -88,15 +92,17 @@ class ProductCard extends StatelessWidget {
               product.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppText.strong,
+              style: _nameStyle,
             ),
-            if (detail.isNotEmpty)
+            if (detail.isNotEmpty) ...[
+              const SizedBox(height: 4),
               Text(
                 detail,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.detail,
+                style: _detailStyle,
               ),
+            ],
             const SizedBox(height: AppSpace.sm),
             Text(price, style: AppText.strong),
             ?_buildExpiry(),
@@ -233,16 +239,17 @@ class _ProductSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppCard(
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SkeletonLine(AppText.badge, width: 64),
-          SizedBox(height: AppSpace.sm),
-          SkeletonLine(AppText.strong, width: 120),
-          SkeletonLine(AppText.detail, width: 88),
-          SizedBox(height: AppSpace.sm),
-          SkeletonLine(AppText.strong, width: 72),
+          const SkeletonLine(AppText.badge, width: 64),
+          const SizedBox(height: AppSpace.sm),
+          SkeletonLine(ProductCard._nameStyle, width: 120),
+          const SizedBox(height: 4),
+          SkeletonLine(ProductCard._detailStyle, width: 88),
+          const SizedBox(height: AppSpace.sm),
+          const SkeletonLine(AppText.strong, width: 72),
         ],
       ),
     );
