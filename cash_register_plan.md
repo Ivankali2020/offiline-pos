@@ -1,6 +1,6 @@
 # Cash register: open, sell, count, close
 
-Status: **plan only, no code yet** (29 December 2026)
+Status: **built** (29 December 2026)
 
 ## Context
 

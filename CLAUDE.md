@@ -53,8 +53,9 @@ The language (`LanguageService`) and the font (`FontService`) are stored with `s
 These are spread over several repositories and must stay consistent:
 
 - `order_products.profit` is the **line total**, `(price - original_buy_price) * quantity`. Do not multiply by quantity again. It ignores the discount of the order, so to show or sum profit use `netProfit` with `paidShares` from `data/repositories/paid_shares.dart`.
-- `OrderRepository.saveOrderWithProducts` writes the order and reduces stock in one transaction, clamped at 0. It changes the variant row if `variant_id` is set, otherwise the product row.
-- `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. It also copies the line's `cost_price` and `sell_price` to `buy_price` and `sell_price`, except when they are 0. For a bigger unit the cost is divided by its size and the sell price goes to `product_units`. Like sales and returns, it changes the variant row if `variant_id` is set, otherwise the product row.
+- **Only `StockRepository` changes a stock number.** It changes the product or the variant row (if `variant_id` is set), the batch and `stock_movements` together, in the transaction of the caller. A form that saves the number itself calls `recordSaved` with the stock before it. The last `stock_after` of a product is always its stock.
+- `OrderRepository.saveOrderWithProducts` writes the order and reduces stock in one transaction, clamped at 0.
+- `PurchaseRepository.completePurchase` is what adds purchased stock; saving a purchase does not. It also copies the line's `cost_price` and `sell_price` to `buy_price` and `sell_price`, except when they are 0. For a bigger unit the cost is divided by its size and the sell price goes to `product_units`.
 - `purchases.paid_amount` is what was paid at once plus the later payments in `purchase_payments`, and `due_amount` is the rest. Change them only through `PurchaseRepository.addPayment` and `deletePayment`.
 - Returns rewrite the original sale: `OrderReturnRepository` lowers `orders.total_price` and the line's `quantity` and `profit`. Orders therefore already show amounts net of returns. `deleteOrderReturn` must reverse each of those changes.
 - A refund is what was paid for the products, so an order discount lowers it, and it never exceeds what the order has left. The delivery fee and the tax are not refunded. `RefundTerms` holds the rule; `createOrderReturn` applies it to the stored order and ignores amounts from the page.
@@ -62,10 +63,28 @@ These are spread over several repositories and must stay consistent:
 - `quantity` means two things. In `order_products` it counts the sold unit, like the prices and the profit, and the stock changes by `quantity * conversion_rate` (`OrderProduct.baseQuantity`). In `purchase_products` it counts base units, and `purchase_qty` with `purchase_unit_id` is what the invoice says, like `cost_price` and `sell_price`; show `invoiceQuantity`.
 - Lines keep their own copy of the unit, so changing a unit does not change old sales, returns or purchases. The base unit itself cannot change once a line uses a unit or while a purchase waits for the stock (`ProductUnitRepository.findBaseUnitBlock`).
 - Cart lines of one product in different units share its stock: use `CartController.maxQuantity` and `stockTakenFrom`.
-- Products with variants are saved with price and stock of 0 on the product row; the real values are in `variants`. Read stock through `ProductController.availableStock` or `stockForLine`, not `product.stockQuantity`. Both pickers ask for the variant with `VariantPickerSheet`.
+- Products with variants are saved with price and stock of 0 on the product row; the real values are in `variants`. Read stock through `ProductController.availableStock` (everything) or `sellableStock` and `stockForLine` (without expired batches), not `product.stockQuantity`. Both pickers ask for the variant with `VariantPickerSheet`.
 - Edit variants with `VariantRepository.syncForProduct`, which keeps their ids. Orders and purchases reference those ids, so a variant with history cannot be deleted (`VariantInUseException`).
 - Products point to attribute values through `product_attribute_values`, but variants keep theirs as JSON text in `variants.attributes`, which no foreign key protects. Check `AttributeRepository.isAttributeUsed` or `isValueUsed` before deleting one.
 - `expanses.transaction_type` is `expense`, `capital` or `drawing`, and dashboard totals treat them differently.
+
+### Optional features
+
+Batch stock and the cash register are off until the shop turns them on: Settings → Features → the guide of the feature → "Turn on". `Settings.toMap` leaves their two columns out, so that saving the Settings form never changes them; use `SettingsController.setBatchStock` and `setCashRegister`. The reasons behind the rules are in `batch_stock_plan.md` and `cash_register_plan.md`.
+
+**Batch stock**
+
+- `products.stock_quantity` and `variants.stock_quantity` stay the total. `product_batches.quantity_left` adds up to it while the feature is on; `StockRepository._settle` repairs that after every change, when it is turned on again and after an import. While it is off, the batches are neither used nor kept up to date.
+- The batch that expires first is sold first, those without a date come last, and expired ones are never sold. `products.expired_date` is the earliest date in stock.
+- `splitByBatch` in `utils/batch_split.dart` gives the prices, both in the cart (`CartController.saleLines`) and in `saveOrderWithProducts`. A cart line that uses two prices becomes two `order_products`. The save takes the unsplit cart lines and throws a `StockChangedException` when its total is not the one that the customer saw.
+- `stock_movements.batch_id` is the only place that knows which batches a sale used. Returns need it.
+- Changing a price on the product changes it in all batches with stock.
+
+**Cash register**
+
+- `payments.is_cash` marks the one cash method. Its name is always stored as `Cash`, because expenses store the name of their method. Show `payment.label`, which translates it.
+- Everything that moves money calls `CashRegisterRepository.record` or `remove` in its own transaction. Both do nothing while no register is open, and a closed register never changes.
+- Never show what should be in the drawer before it was counted.
 
 ### Printing
 
@@ -90,12 +109,12 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 - While data loads, a page shows grey shapes, not a spinner or an empty state: pass `isLoading` to `AppListView`, `AppDateList` and `AppSummary`, and wrap anything else in `AppLoading` with a `Skeleton…` widget from `widgets/app_loading.dart`.
 - Getters like `filteredX` run on every build, so do not parse a date per row there. Filter `created_at` texts with `DateRange.toTextFilter`.
 - `Text` gets the chosen font from the theme. A style that replaces the one around it (`textStyle` of a button, a `TextPainter`) needs `.withAppFont(context)`. Receipts always use `monospace`.
-- The info button (`AppGuideButton`) opens a guide built with `AppGuidePage`: `ProductGuidePage` from the product form, `CatalogGuidePage` from Brands and Categories, `UnitGuidePage` from Units and `AttributeGuidePage` from Attributes. They state rules of the app, so change their `…guide_` texts when those rules change.
+- The info button (`AppGuideButton`) opens a guide built with `AppGuidePage`: `ProductGuidePage` from the product form, `CatalogGuidePage` from Brands and Categories, `UnitGuidePage` from Units, `AttributeGuidePage` from Attributes, and `BatchGuidePage` and `CashRegisterGuidePage`, which also turn their feature on and off. They state rules of the app, so change their `…guide_` texts when those rules change.
 - Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.
 
 ## Tests
 
-Tests run on in-memory or temp-file SQLite through `sqflite_common_ffi`, injected with `DBProvider.instance.setTestDatabase(db)`. That call skips the `_ensure…` migrations, so the test schema must already be complete. Build it from `createTables` in `pos_schema.dart`.
+Tests run on in-memory or temp-file SQLite through `sqflite_common_ffi`, injected with `DBProvider.instance.setTestDatabase(db)`. That call skips the `_ensure…` migrations, so the test schema must already be complete. Build it from `createTables` and `createIndexes` in `pos_schema.dart`, as `openShopTestDatabase` in `test/shop_test_database.dart` does. That file also has short helpers to add a product, buy and sell. Don't run two `flutter test` commands in one folder at the same time: both write to `build/native_assets`.
 
 Some existing tests use their own copied `CREATE TABLE` statements, which are out of date: `product_repository_test.dart` lacks `products.expired_date`, and the dashboard expense test in `scratch_db_test.dart` lacks `expanses.transaction_type` and expects per-unit profit.
 
