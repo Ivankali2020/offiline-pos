@@ -157,7 +157,7 @@ class _MovementCard extends StatelessWidget {
       if (variant.isNotEmpty) variant,
       if (expiry != null) 'expires_on'.trParams({'date': formatDate(expiry)}),
     ];
-    final sign = movement.quantity > 0 ? '+' : '';
+    final isIn = movement.quantity > 0;
 
     return AppCard(
       onTap: _onTap,
@@ -197,9 +197,11 @@ class _MovementCard extends StatelessWidget {
               spacing: 4,
               children: [
                 Text(
-                  '$sign${formatStock(movement.quantity, units)}',
+                  '${isIn ? '+' : ''}${formatStock(movement.quantity, units)}',
                   textAlign: TextAlign.end,
-                  style: AppText.strong,
+                  style: AppText.strong.copyWith(
+                    color: isIn ? AppColors.success : AppColors.danger,
+                  ),
                 ),
                 Text(
                   'stock_left'.trParams({

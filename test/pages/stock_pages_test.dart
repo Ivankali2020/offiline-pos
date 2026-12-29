@@ -257,6 +257,21 @@ void main() {
     expect(products.availableStock(products.products.last), 13);
   });
 
+  testWidgets('stock that came in is green, what went out is red', (
+    tester,
+  ) async {
+    final products = await openShop(tester);
+    final product = products.products.single;
+    await tester.runAsync(() => sell([cartLine(product.id!)]));
+
+    Get.toNamed(AppRoutes.stockMovement, arguments: product);
+    await settle(tester);
+    Color? colorOf(String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+    expect(colorOf('+10 Strip'), AppColors.success);
+    expect(colorOf('-1 Strip'), AppColors.danger);
+  });
+
   // Text is much wider in tests than on a phone, so what fits here fits there.
   testWidgets('the pages fit on a small phone in Burmese', (tester) async {
     final products = await openShop(tester, locale: LanguageService.burmese);
