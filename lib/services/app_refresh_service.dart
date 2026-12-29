@@ -13,6 +13,7 @@ import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
+import 'package:abpos/controllers/stock_movement_controller.dart';
 import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/controllers/printer_controller.dart';
 import 'package:abpos/controllers/order_return_controller.dart';
@@ -50,6 +51,9 @@ class AppRefreshService {
     }
     if (Get.isRegistered<OrderProductController>()) {
       futures.add(Get.find<OrderProductController>().reload());
+    }
+    if (Get.isRegistered<StockMovementController>()) {
+      futures.add(Get.find<StockMovementController>().reload());
     }
     if (Get.isRegistered<OrderReturnController>()) {
       futures.add(Get.find<OrderReturnController>().loadReturns());

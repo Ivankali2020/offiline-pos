@@ -9,6 +9,7 @@ import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_details.dart';
+import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/product_card.dart';
@@ -71,6 +72,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           padding: const EdgeInsets.all(AppSpace.lg),
           children: [
             _buildNumbers(product),
+            const SizedBox(height: AppSpace.sm),
+            AppListTile(
+              title: 'stock_movement'.tr,
+              icon: LucideIcons.arrowDownUp,
+              badge: const Icon(
+                LucideIcons.chevronRight,
+                size: 18,
+                color: AppColors.muted,
+              ),
+              onTap: () =>
+                  Get.toNamed(AppRoutes.stockMovement, arguments: product),
+            ),
             const SizedBox(height: AppSpace.md),
             _buildDetails(product),
             ?_buildUnits(product),
