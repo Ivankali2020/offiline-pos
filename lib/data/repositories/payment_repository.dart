@@ -7,7 +7,7 @@ class PaymentRepository {
     final db = await DBProvider.instance.database;
     final maps = await db.query(
       'payments',
-      orderBy: 'is_published DESC, name ASC',
+      orderBy: 'is_cash DESC, is_published DESC, name ASC',
     );
     return maps.map((map) => Payment.fromMap(map)).toList();
   }

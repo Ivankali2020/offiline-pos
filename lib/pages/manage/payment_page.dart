@@ -45,6 +45,7 @@ class PaymentPage extends StatelessWidget {
           itemBuilder: (payment) => payment.isCash
               ? AppListTile(
                   title: payment.label,
+                  detail: 'cash_in_drawer'.tr,
                   badge: const Icon(
                     LucideIcons.lock,
                     size: 18,

@@ -625,6 +625,7 @@ class AppTranslations extends Translations {
 
       // Payment methods
       'cash': 'Cash',
+      'cash_in_drawer': 'The money in the drawer',
 
       // Backup & Restore
       'reset_all_data': 'Reset All Data',
@@ -1471,6 +1472,7 @@ class AppTranslations extends Translations {
 
       // Payment methods
       'cash': 'ငွေသား',
+      'cash_in_drawer': 'ငွေအံဆွဲထဲရှိ ငွေ',
 
       // Backup & Restore
       'reset_all_data': 'ဒေတာအားလုံးကို ဖျက်မည်',
