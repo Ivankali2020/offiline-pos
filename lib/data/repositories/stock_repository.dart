@@ -48,6 +48,22 @@ class StockRepository {
     return rows.firstOrNull?['batch_stock_enabled'] == 1;
   }
 
+  /// The highest number of `BTH-00001`, `BTH-00002` and so on, also in purchases
+  /// that wait for the stock. 0 when there is none.
+  Future<int> findLastBatchNumber() async {
+    final db = await DBProvider.instance.database;
+    final rows = await db.rawQuery('''
+      SELECT MAX(CAST(SUBSTR(batch_number, 5) AS INTEGER)) FROM (
+        SELECT batch_number FROM product_batches
+        UNION ALL
+        SELECT batch_number FROM purchase_products
+      )
+      WHERE batch_number GLOB 'BTH-[0-9]*'
+        AND SUBSTR(batch_number, 5) NOT GLOB '*[^0-9]*'
+      ''');
+    return Sqflite.firstIntValue(rows) ?? 0;
+  }
+
   /// The batches with stock, also the expired ones, in the order they are sold.
   /// Without [productId] those of all products.
   static Future<List<ProductBatch>> findBatchesIn(

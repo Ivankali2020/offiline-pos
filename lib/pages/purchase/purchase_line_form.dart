@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/purchase_cart_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/purchase_product.dart';
@@ -11,6 +12,7 @@ import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:abpos/widgets/form/form_action_buttons.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The sheet for the unit, the quantity and the prices of one product in a
 /// purchase.
@@ -83,6 +85,11 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
       }
       _sellPrice.text = formatForInput(unit.sellingPrice);
     });
+  }
+
+  Future<void> _generateBatchNumber() async {
+    final number = await Get.find<PurchaseCartController>().nextBatchNumber();
+    if (mounted) _batchNumber.text = number;
   }
 
   void _save() {
@@ -159,13 +166,36 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
           ),
           if (Get.find<SettingsController>().usesBatches) ...[
             CustomDateField(controller: _expiry, label: 'expired_date'.tr),
-            CustomTextField(controller: _batchNumber, label: 'batch_number'.tr),
+            _buildBatchNumber(),
           ],
           FormActionButtons(
             confirmLabel: widget.isNew ? 'add'.tr : 'save'.tr,
             onConfirm: _save,
           ),
         ],
+      ),
+    );
+  }
+
+  /// The button is only there while the field is empty, so that it never replaces
+  /// the number on the box.
+  Widget _buildBatchNumber() {
+    return ValueListenableBuilder(
+      valueListenable: _batchNumber,
+      builder: (context, value, _) => CustomTextField(
+        controller: _batchNumber,
+        label: 'batch_number'.tr,
+        suffixIcon: value.text.isEmpty
+            ? IconButton(
+                tooltip: 'generate_batch_number'.tr,
+                icon: const Icon(LucideIcons.wandSparkles, size: 18),
+                onPressed: _generateBatchNumber,
+              )
+            : IconButton(
+                tooltip: 'clear'.tr,
+                icon: const Icon(LucideIcons.x, size: 18),
+                onPressed: _batchNumber.clear,
+              ),
       ),
     );
   }

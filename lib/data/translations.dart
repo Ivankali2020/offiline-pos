@@ -723,6 +723,7 @@ class AppTranslations extends Translations {
       'stock_movement': 'Stock movement',
       'batches': 'Batches',
       'batch_number': 'Batch number',
+      'generate_batch_number': 'Generate batch number',
 
       // Expense Filter Sheet
       'filter_expenses_subtitle': 'Filter expenses by type, date, and category.',
@@ -1633,6 +1634,7 @@ class AppTranslations extends Translations {
       'stock_movement': 'လက်ကျန် အဝင်အထွက်',
       'batches': 'Batch များ',
       'batch_number': 'Batch နံပါတ်',
+      'generate_batch_number': 'Batch နံပါတ် ထုတ်ရန်',
 
       // Expense Filter Sheet
       'filter_expenses_subtitle': 'အမျိုးအစား၊ ရက်စွဲ နှင့် အမျိုးအစားခွဲဖြင့် ကုန်ကျစရိတ်များ စစ်ထုတ်ပါ။',

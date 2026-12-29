@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/purchase_product.dart';
@@ -95,6 +98,18 @@ class PurchaseCartController extends GetxController {
       expiredDate: line.expiredDate,
       batchNumber: line.batchNumber,
     ));
+  }
+
+  /// The next free `BTH-00001`. Looks at the cart too, because its lines are not
+  /// saved yet.
+  Future<String> nextBatchNumber() async {
+    final generated = RegExp(r'^BTH-(\d+)$');
+    var last = await StockRepository().findLastBatchNumber();
+    for (final item in items) {
+      final match = generated.firstMatch(item.batchNumber ?? '');
+      if (match != null) last = max(last, int.parse(match[1]!));
+    }
+    return 'BTH-${'${last + 1}'.padLeft(5, '0')}';
   }
 
   void clearCart() => items.clear();

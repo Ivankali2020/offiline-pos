@@ -246,10 +246,22 @@ void main() {
     await open();
     expect(find.text('2020-01-31'), findsOneWidget);
     await tester.enterText(_field('batch_number'.tr), ' A12 ');
-    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pump();
+    // The button never replaces a number that was typed in.
+    expect(find.byIcon(LucideIcons.wandSparkles), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.x).first);
     await tester.tap(find.text('save'.tr));
     await tester.pumpAndSettle();
     expect(result?.batchNumber, 'A12');
     expect(result?.expiredDate, isNull);
+
+    Get.put(PurchaseCartController());
+    await open();
+    await tester.tap(find.byIcon(LucideIcons.wandSparkles));
+    await _waitForDatabase(tester);
+    expect(find.text('BTH-00001'), findsOneWidget);
+    await tester.tap(find.text('save'.tr));
+    await tester.pumpAndSettle();
+    expect(result?.batchNumber, 'BTH-00001');
   });
 }
