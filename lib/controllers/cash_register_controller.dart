@@ -34,6 +34,7 @@ class CashRegisterController extends GetxController {
             ? const []
             : await _repository.findMovements(register.id),
       );
+      dateRange.value = dateRange.value.upToDate;
       closed.assignAll(await _repository.findClosed(dateRange.value));
       open.value = register;
     } finally {
