@@ -133,7 +133,10 @@ Finder _amount(String label, String amount) => find.descendant(
 );
 
 void main() {
-  setUp(openShopTestDatabase);
+  setUp(() async {
+    await openShopTestDatabase();
+    await CashRegisterRepository().setEnabled(true);
+  });
   tearDown(() async {
     Get.reset();
     await DBProvider.instance.close();
