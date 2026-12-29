@@ -1,8 +1,10 @@
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/data/repositories/dashboard_repository.dart';
 import 'package:abpos/pages/dashboard/dashboard_chart.dart';
 import 'package:abpos/pages/dashboard/metric_card.dart';
+import 'package:abpos/pages/dashboard/notification_bell.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/date_range.dart';
@@ -41,10 +43,18 @@ class DashboardPage extends StatelessWidget {
 
     return AppPage(
       title: 'dashboard'.tr,
+      actions: [
+        IconButton(
+          tooltip: 'overview'.tr,
+          icon: const Icon(LucideIcons.chartColumn, size: 20),
+          onPressed: () => Get.toNamed(AppRoutes.overview),
+        ),
+        NotificationBell(onOpenProducts: onOpenProducts),
+      ],
       body: ListView(
         padding: const EdgeInsets.all(AppSpace.lg),
         children: [
-          _buildQuickActions(),
+          Obx(_buildQuickActions),
           const SizedBox(height: AppSpace.sm),
           Obx(
             () => AppDateChips(
@@ -76,16 +86,6 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
           ),
-          _StockAlert(
-            filter: StockFilter.out,
-            noun: 'out_of_stock',
-            onTap: onOpenProducts,
-          ),
-          _StockAlert(
-            filter: StockFilter.expiring,
-            noun: 'expiring',
-            onTap: onOpenProducts,
-          ),
           const SizedBox(height: AppSpace.sm),
           _BestSellers(controller: controller),
         ],
@@ -102,11 +102,6 @@ class DashboardPage extends StatelessWidget {
           onTap: onNewSale,
         ),
         AppLink(
-          label: 'quick_add_product'.tr,
-          icon: LucideIcons.package,
-          onTap: () => Get.toNamed(AppRoutes.productForm),
-        ),
-        AppLink(
           label: 'new_purchase'.tr,
           icon: LucideIcons.packagePlus,
           onTap: () => Get.toNamed(AppRoutes.purchaseCreate),
@@ -117,6 +112,12 @@ class DashboardPage extends StatelessWidget {
           onTap: () =>
               Get.toNamed(AppRoutes.expenses, arguments: {'openForm': true}),
         ),
+        if (Get.find<SettingsController>().usesCashRegister)
+          AppLink(
+            label: 'cash_register'.tr,
+            icon: LucideIcons.banknote,
+            onTap: () => Get.toNamed(AppRoutes.cashRegister),
+          ),
       ],
     );
   }
@@ -149,57 +150,6 @@ class DashboardPage extends StatelessWidget {
           ),
       ],
     );
-  }
-}
-
-/// How many products are in [filter]. Hidden when there are none.
-class _StockAlert extends StatelessWidget {
-  const _StockAlert({
-    required this.filter,
-    required this.noun,
-    required this.onTap,
-  });
-
-  final StockFilter filter;
-
-  /// For [formatCount].
-  final String noun;
-  final ValueChanged<StockFilter> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final products = Get.find<ProductController>();
-
-    return Obx(() {
-      final count = products.countStock(filter);
-      if (count == 0) return const SizedBox.shrink();
-
-      return Padding(
-        padding: const EdgeInsets.only(top: AppSpace.sm),
-        child: AppCard(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          onTap: () => onTap(filter),
-          child: Row(
-            children: [
-              const Icon(
-                LucideIcons.triangleAlert,
-                size: 20,
-                color: AppColors.warning,
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Text(formatCount(noun, count), style: AppText.body),
-              ),
-              const Icon(
-                LucideIcons.chevronRight,
-                size: 18,
-                color: AppColors.muted,
-              ),
-            ],
-          ),
-        ),
-      );
-    });
   }
 }
 
