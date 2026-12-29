@@ -1,8 +1,11 @@
 import 'package:abpos/controllers/cart_controller.dart';
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/pages/cart/cart_panel.dart';
+import 'package:abpos/pages/cash_register/register_gate.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -28,9 +31,17 @@ class _SellPageState extends State<SellPage> {
 
   final _products = Get.find<ProductController>();
   final _cart = Get.find<CartController>();
+  final _settings = Get.find<SettingsController>();
+  final _register = Get.find<CashRegisterController>();
 
   /// Kept here, not in the controller, so it does not filter the Products tab.
   final _query = ''.obs;
+
+  /// Only selling needs an open cash register.
+  bool get _isRegisterClosed =>
+      _settings.usesCashRegister &&
+      !_register.isLoading.value &&
+      _register.open.value == null;
 
   Future<void> _add(Product product) async {
     // Otherwise the keyboard comes back over the cart after a search.
@@ -107,36 +118,47 @@ class _SellPageState extends State<SellPage> {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= _wideWidth;
 
-        return AppPage(
-          title: 'tab_sell'.tr,
-          search: AppSearch(
-            hint: 'search_products'.tr,
-            onChanged: (value) => _query.value = value,
-            canScan: true,
-            isPinned: true,
-          ),
-          bottomBar: isWide ? null : _buildCartBar(),
-          body: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _buildProducts()),
-                    const VerticalDivider(width: 1),
-                    SizedBox(
-                      width: 340,
-                      child: Material(
-                        color: AppColors.surface,
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(AppSpace.lg),
-                          child: CartPanel(onCheckout: _checkout),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : _buildProducts(),
+        return Obx(
+          () => _isRegisterClosed
+              ? AppPage(title: 'tab_sell'.tr, body: const RegisterClosedView())
+              : AppPage(
+                  title: 'tab_sell'.tr,
+                  search: AppSearch(
+                    hint: 'search_products'.tr,
+                    onChanged: (value) => _query.value = value,
+                    canScan: true,
+                    isPinned: true,
+                  ),
+                  bottomBar: isWide ? null : _buildCartBar(),
+                  body: Column(
+                    children: [
+                      const RegisterOpenSinceBar(),
+                      Expanded(child: isWide ? _buildWide() : _buildProducts()),
+                    ],
+                  ),
+                ),
         );
       },
+    );
+  }
+
+  Widget _buildWide() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _buildProducts()),
+        const VerticalDivider(width: 1),
+        SizedBox(
+          width: 340,
+          child: Material(
+            color: AppColors.surface,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: CartPanel(onCheckout: _checkout),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/cash_register_controller.dart';
+import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/models/cash_register.dart';
 import 'package:abpos/pages/cash_register/cash_move_form.dart';
 import 'package:abpos/pages/cash_register/close_register_form.dart';
@@ -59,7 +60,12 @@ class _CashRegisterPageState extends State<CashRegisterPage> {
             route: AppRoutes.cashRegisterGuide,
           ),
         ],
-        bottomBar: _controller.isLoading.value ? null : _buildButton(register),
+        // The guide can turn the feature off. Then only the history is left.
+        bottomBar:
+            _controller.isLoading.value ||
+                !Get.find<SettingsController>().usesCashRegister
+            ? null
+            : _buildButton(register),
         body: register == null
             ? _buildHistory()
             : Column(
