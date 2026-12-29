@@ -42,10 +42,19 @@ class PaymentPage extends StatelessWidget {
                 ? 'no_payment_methods'.tr
                 : 'no_matching_payments'.tr,
           ),
-          itemBuilder: (payment) => _PaymentCard(
-            payment: payment,
-            accounts: controller.accountsForPayment(payment.id),
-          ),
+          itemBuilder: (payment) => payment.isCash
+              ? AppListTile(
+                  title: payment.label,
+                  badge: const Icon(
+                    LucideIcons.lock,
+                    size: 18,
+                    color: AppColors.muted,
+                  ),
+                )
+              : _PaymentCard(
+                  payment: payment,
+                  accounts: controller.accountsForPayment(payment.id),
+                ),
         ),
       ),
     );
@@ -81,7 +90,7 @@ class _PaymentCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpace.sm,
                   children: [
-                    Text(payment.name, style: AppText.strong),
+                    Text(payment.label, style: AppText.strong),
                     if (note.isNotEmpty) Text(note, style: AppText.detail),
                   ],
                 ),
@@ -99,7 +108,7 @@ class _PaymentCard extends StatelessWidget {
                     () => confirmDelete(
                       context,
                       title: 'delete_payment'.tr,
-                      name: payment.name,
+                      name: payment.label,
                       onConfirm: () => controller.deletePayment(payment.id!),
                     ),
                   ),

@@ -42,6 +42,11 @@ class _PaymentFormState extends State<PaymentForm> {
     super.dispose();
   }
 
+  /// Expenses store only the name, so no other method can be called Cash.
+  static String? _validateName(String? value) =>
+      requiredText(value) ??
+      (Payment.isCashName(value!) ? 'name_taken'.tr : null);
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -80,7 +85,7 @@ class _PaymentFormState extends State<PaymentForm> {
             controller: _name,
             label: 'name'.tr,
             isRequired: true,
-            validator: requiredText,
+            validator: _validateName,
           ),
           CustomTextField(controller: _note, label: 'note'.tr, maxLines: 2),
           SwitchListTile(
@@ -111,7 +116,7 @@ class PaymentAccountForm extends StatefulWidget {
     final title = account == null ? 'add_account'.tr : 'edit_account'.tr;
     return AppBottomSheet.show<void>(
       context,
-      title: '$title · ${payment.name}',
+      title: '$title · ${payment.label}',
       child: PaymentAccountForm(payment: payment, account: account),
     );
   }
