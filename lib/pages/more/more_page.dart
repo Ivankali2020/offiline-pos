@@ -1,4 +1,5 @@
 import 'package:abpos/controllers/sample_data_controller.dart';
+import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
 import 'package:abpos/data/sample/sample_data_service.dart';
 import 'package:abpos/pages/more/sample_shop_sheet.dart';
@@ -21,6 +22,7 @@ class MorePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = Get.find<SettingsController>();
     final updates = Get.find<UpdateController>();
     final samples = Get.put(SampleDataController());
     final groups = [
@@ -40,24 +42,32 @@ class MorePage extends StatelessWidget {
           _link('suppliers', LucideIcons.truck, AppRoutes.suppliers),
         ],
       ),
-      AppLinkGroup(
-        title: 'finance'.tr,
-        links: [
-          _link('overview', LucideIcons.chartColumn, AppRoutes.overview),
-          _link(
-            'order_products',
-            LucideIcons.shoppingBag,
-            AppRoutes.orderProducts,
-          ),
-          _link('order_returns', LucideIcons.undo2, AppRoutes.orderReturns),
-          _link('expenses', LucideIcons.receipt, AppRoutes.expenses),
-          _link(
-            'expense_categories',
-            LucideIcons.folder,
-            AppRoutes.expenseCategories,
-          ),
-          _link('payments', LucideIcons.wallet, AppRoutes.payments),
-        ],
+      Obx(
+        () => AppLinkGroup(
+          title: 'finance'.tr,
+          links: [
+            if (settings.usesCashRegister)
+              _link(
+                'cash_register',
+                LucideIcons.banknote,
+                AppRoutes.cashRegister,
+              ),
+            _link('overview', LucideIcons.chartColumn, AppRoutes.overview),
+            _link(
+              'order_products',
+              LucideIcons.shoppingBag,
+              AppRoutes.orderProducts,
+            ),
+            _link('order_returns', LucideIcons.undo2, AppRoutes.orderReturns),
+            _link('expenses', LucideIcons.receipt, AppRoutes.expenses),
+            _link(
+              'expense_categories',
+              LucideIcons.folder,
+              AppRoutes.expenseCategories,
+            ),
+            _link('payments', LucideIcons.wallet, AppRoutes.payments),
+          ],
+        ),
       ),
       Obx(
         () => AppLinkGroup(
