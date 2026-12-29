@@ -82,6 +82,7 @@ class _CartLine extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
               children: [
                 Text(
                   variant.isEmpty
@@ -89,7 +90,8 @@ class _CartLine extends StatelessWidget {
                       : '${item.productName} · $variant',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.strong,
+                  // Like the name on a product card.
+                  style: AppText.strong.copyWith(height: 1.6),
                 ),
                 if (item.unitName != null || parts.length > 1)
                   for (final part in parts)
