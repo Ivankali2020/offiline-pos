@@ -5,6 +5,8 @@ abstract class AppRoutes {
   static const productForm = '/products/add';
   static const productGuide = '/products/guide';
   static const productDetail = '/products/detail';
+  static const stockMovement = '/products/stock-movement';
+  static const batchGuide = '/products/batch-guide';
   static const checkout = '/checkout';
   static const orders = '/orders';
   static const orderProducts = '/order-products';
@@ -15,6 +17,8 @@ abstract class AppRoutes {
   static const purchaseProductPicker = '/purchases/product-picker';
   static const suppliers = '/suppliers';
   static const payments = '/payments';
+  static const cashRegister = '/cash-register';
+  static const cashRegisterGuide = '/cash-register/guide';
   static const backup = '/backup';
   static const settings = '/settings';
   static const brands = '/brands';

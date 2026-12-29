@@ -9,10 +9,14 @@ import 'package:abpos/pages/order_return/order_return_form_page.dart';
 import 'package:abpos/pages/purchase/purchase_create_page.dart';
 import 'package:abpos/pages/purchase/purchase_history_page.dart';
 import 'package:abpos/pages/purchase/purchase_product_picker_page.dart';
+import 'package:abpos/pages/cash_register/cash_register_guide_page.dart';
+import 'package:abpos/pages/cash_register/cash_register_page.dart';
+import 'package:abpos/pages/product/batch_guide_page.dart';
 import 'package:abpos/pages/product/product_form_page.dart';
 import 'package:abpos/pages/product/product_detail_page.dart';
 import 'package:abpos/pages/product/product_guide_page.dart';
 import 'package:abpos/pages/product/product_list_page.dart';
+import 'package:abpos/pages/product/stock_movement_page.dart';
 import 'package:abpos/pages/settings/settings_page.dart';
 import 'package:abpos/pages/settings/update_page.dart';
 import 'package:abpos/pages/manage/brand_page.dart';
@@ -52,6 +56,11 @@ abstract class AppPages {
     ),
     GetPage(name: AppRoutes.productForm, page: () => const ProductFormPage()),
     GetPage(name: AppRoutes.productGuide, page: () => const ProductGuidePage()),
+    GetPage(
+      name: AppRoutes.stockMovement,
+      page: () => const StockMovementPage(),
+    ),
+    GetPage(name: AppRoutes.batchGuide, page: () => const BatchGuidePage()),
     GetPage(name: AppRoutes.checkout, page: () => const CheckoutPage()),
     GetPage(name: AppRoutes.orders, page: () => const OrderHistoryPage()),
     GetPage(
@@ -74,6 +83,11 @@ abstract class AppPages {
     ),
     GetPage(name: AppRoutes.suppliers, page: () => const SupplierPage()),
     GetPage(name: AppRoutes.payments, page: () => const PaymentPage()),
+    GetPage(name: AppRoutes.cashRegister, page: () => const CashRegisterPage()),
+    GetPage(
+      name: AppRoutes.cashRegisterGuide,
+      page: () => const CashRegisterGuidePage(),
+    ),
     GetPage(name: AppRoutes.backup, page: () => const BackupPage()),
     GetPage(name: AppRoutes.settings, page: () => const SettingsPage()),
     GetPage(name: AppRoutes.brands, page: () => const BrandPage()),

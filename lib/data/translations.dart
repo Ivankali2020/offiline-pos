@@ -623,6 +623,9 @@ class AppTranslations extends Translations {
       'no_purchases_yet': 'No purchases yet',
       'no_products_found': 'No products found',
 
+      // Payment methods
+      'cash': 'Cash',
+
       // Backup & Restore
       'reset_all_data': 'Reset All Data',
       'import_history': 'Import History',
@@ -638,6 +641,9 @@ class AppTranslations extends Translations {
       'app_data_reset_success': 'App data was reset to defaults successfully.',
       'reset_failed': 'Reset failed',
 
+      // Cash register
+      'cash_register': 'Cash register',
+
       // Import Page
       'share': 'Share',
       'download': 'Download',
@@ -648,6 +654,11 @@ class AppTranslations extends Translations {
       'successful': 'Successful',
       'failed_skipped': 'Failed / Skipped',
       'done': 'Done',
+
+      // Stock movement and batches
+      'stock_movement': 'Stock movement',
+      'batches': 'Batches',
+      'batch_number': 'Batch number',
 
       // Expense Filter Sheet
       'filter_expenses_subtitle': 'Filter expenses by type, date, and category.',
@@ -663,6 +674,11 @@ class AppTranslations extends Translations {
       'capital': 'Capital',
       'drawing': 'Drawing',
       'profit_minus_expenses': 'Profit - Expenses',
+
+      // Features and their guides
+      'batch_stock': 'Batch stock',
+      'cash_register_guide_title': 'About the cash register',
+      'batch_guide_title': 'About batches',
 
       // Receipt print labels
       'receipt_label_invoice': 'Invoice',
@@ -683,6 +699,9 @@ class AppTranslations extends Translations {
       'print_receipt': 'Print Receipt',
       'print_success': 'Receipt printed successfully',
       'print_failed': 'Print failed',
+      // Selling with batches
+      'stock_changed': 'The stock or a price has changed. Check the cart again.',
+
       // Printer CRUD
       'printers': 'Printers',
       'search_printers': 'Search printers...',
@@ -1388,6 +1407,9 @@ class AppTranslations extends Translations {
       'no_purchases_yet': 'အဝယ်မှတ်တမ်းများ မရှိသေးပါ',
       'no_products_found': 'ကုန်ပစ္စည်းများ မရှိပါ',
 
+      // Payment methods
+      'cash': 'ငွေသား',
+
       // Backup & Restore
       'reset_all_data': 'ဒေတာအားလုံးကို ဖျက်မည်',
       'import_history': 'ဒေတာထည့်သွင်းမှု မှတ်တမ်း',
@@ -1403,6 +1425,9 @@ class AppTranslations extends Translations {
       'app_data_reset_success': 'ဒေတာအားလုံးကို မူလအခြေအနေသို့ အောင်မြင်စွာ ပြန်လည်ရောက်ရှိစေပြီးပါပြီ။',
       'reset_failed': 'ပြန်လည်စတင်မှု မအောင်မြင်ပါ',
 
+      // Cash register
+      'cash_register': 'ငွေအံဆွဲ စာရင်း',
+
       // Import Page
       'share': 'မျှဝေမည်',
       'download': 'ဒေါင်းလုဒ်လုပ်မည်',
@@ -1413,6 +1438,11 @@ class AppTranslations extends Translations {
       'successful': 'အောင်မြင်သည်',
       'failed_skipped': 'မအောင်မြင် / ကျော်သွားသည်',
       'done': 'ပြီးပါပြီ',
+
+      // Stock movement and batches
+      'stock_movement': 'လက်ကျန် အဝင်အထွက်',
+      'batches': 'Batch များ',
+      'batch_number': 'Batch နံပါတ်',
 
       // Expense Filter Sheet
       'filter_expenses_subtitle': 'အမျိုးအစား၊ ရက်စွဲ နှင့် အမျိုးအစားခွဲဖြင့် ကုန်ကျစရိတ်များ စစ်ထုတ်ပါ။',
@@ -1428,6 +1458,11 @@ class AppTranslations extends Translations {
       'capital': 'ရင်းနှီးငွေ',
       'drawing': 'ကိုယ်ပိုင်သုံးစွဲငွေ',
       'profit_minus_expenses': 'အမြတ် - ကုန်ကျစရိတ်အားလုံး',
+
+      // Features and their guides
+      'batch_stock': 'Batch လက်ကျန်',
+      'cash_register_guide_title': 'ငွေအံဆွဲ စာရင်းအကြောင်း',
+      'batch_guide_title': 'Batch အကြောင်း',
 
       // Receipt print labels
       'receipt_label_invoice': 'ဘောက်ချာ',
@@ -1448,6 +1483,9 @@ class AppTranslations extends Translations {
       'print_receipt': 'ပြေစာပုံနှိပ်ရန်',
       'print_success': 'ပြေစာပုံနှိပ်ခြင်း အောင်မြင်ပါသည်',
       'print_failed': 'ပုံနှိပ်ခြင်း မအောင်မြင်ပါ',
+      // Selling with batches
+      'stock_changed': 'လက်ကျန် သို့မဟုတ် ဈေး ပြောင်းသွားသည်။ ဈေးဝယ်လှည်းကို ပြန်စစ်ပါ။',
+
       // Printer CRUD
       'printers': 'ပရင်တာများ',
       'search_printers': 'ပရင်တာများ ရှာရန်...',
