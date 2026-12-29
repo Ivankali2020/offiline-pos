@@ -26,6 +26,14 @@ class Payment {
   /// it.
   String get label => isCash ? 'cash'.tr : name;
 
+  /// Whether [name] means the cash method, in any language of the app.
+  static bool isCashName(String name) => Get.translations.values.any(
+    (texts) => texts['cash']?.toLowerCase() == name.trim().toLowerCase(),
+  );
+
+  /// The [label] of the method called [name], which is all that expenses store.
+  static String labelOf(String name) => isCashName(name) ? 'cash'.tr : name;
+
   factory Payment.fromMap(Map<String, Object?> map) {
     return Payment(
       id: map['id'] as int?,

@@ -1,5 +1,6 @@
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/order_return_controller.dart';
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 import 'package:abpos/models/order_return_product.dart';
@@ -15,6 +16,7 @@ import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/app_small_button.dart';
 import 'package:abpos/widgets/app_status.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
+import 'package:abpos/widgets/form/payment_field.dart';
 import 'package:abpos/widgets/quantity_stepper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -33,6 +35,8 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
   final _order = Get.arguments as Order;
   final _lines = <_ReturnLine>[];
   late final RefundTerms _terms;
+  late int? _paymentId =
+      _order.paymentId ?? Get.find<PaymentController>().cash?.id;
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -91,7 +95,7 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
               isRestocked: line.isRestocked,
               individualReason: textOrNull(line.reason.text),
             ),
-      ]);
+      ], paymentId: _paymentId);
       if (!mounted) return;
       Navigator.pop(context);
       Get.snackbar('success'.tr, 'return_created'.tr);
@@ -144,6 +148,13 @@ class _OrderReturnFormPageState extends State<OrderReturnFormPage> {
                     _buildItems(),
                     // Tells why the refund is lower than the prices.
                     if (_price - _refund >= 1) _buildDiscount(),
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpace.lg),
+                      child: PaymentField(
+                        paymentId: _paymentId,
+                        onChanged: (id) => setState(() => _paymentId = id),
+                      ),
+                    ),
                   ],
                 ),
               ),

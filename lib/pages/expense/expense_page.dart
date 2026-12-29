@@ -155,7 +155,7 @@ class _ExpenseCard extends StatelessWidget {
         if (description.isNotEmpty)
           AppFact(LucideIcons.stickyNote, description),
       ],
-      details: [AppFact(LucideIcons.wallet, expense.paymentMethod)],
+      details: [AppFact(LucideIcons.wallet, expense.paymentLabel)],
       amount: formatMoney(expense.amount),
       onTap: () => ExpenseForm.show(context, expense),
       menu: [

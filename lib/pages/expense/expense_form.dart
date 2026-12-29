@@ -3,6 +3,7 @@ import 'package:abpos/controllers/expense_controller.dart';
 import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/models/expense.dart';
 import 'package:abpos/models/expense_category.dart';
+import 'package:abpos/models/payment.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
@@ -66,7 +67,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   }
 
   bool _isOldPaymentMethod(String name) =>
-      name.toLowerCase() == _old?.paymentMethod.trim().toLowerCase();
+      Payment.labelOf(name).toLowerCase() == _old?.paymentLabel.toLowerCase();
 
   /// The names of the payment methods in use, and the one of the old expense.
   List<String> _findPaymentMethods() {
@@ -159,7 +160,10 @@ class _ExpenseFormState extends State<ExpenseForm> {
             value: _paymentMethod,
             items: [
               for (final name in _paymentMethods)
-                DropdownMenuItem(value: name, child: Text(name)),
+                DropdownMenuItem(
+                  value: name,
+                  child: Text(Payment.labelOf(name)),
+                ),
             ],
             onChanged: (name) => _paymentMethod = name ?? _paymentMethod,
           ),

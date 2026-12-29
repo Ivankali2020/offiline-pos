@@ -36,7 +36,7 @@ class PaymentController extends GetxController {
       final relatedAccounts = accountsForPayment(
         payment.id,
       ).map((account) => '${account.name} ${account.number}'.toLowerCase());
-      return payment.name.toLowerCase().contains(query) ||
+      return payment.label.toLowerCase().contains(query) ||
           note.contains(query) ||
           relatedAccounts.any((entry) => entry.contains(query));
     }).toList();

@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/payment_controller.dart';
 import 'package:abpos/controllers/purchase_controller.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_payment.dart';
@@ -179,12 +180,14 @@ class _PurchaseDetailPageState extends State<PurchaseDetailPage> {
         _PaymentRow(
           date: _purchase.createdAt,
           amount: paidAtStart,
+          paymentId: _purchase.paymentId,
           hasButtonSpace: payments.isNotEmpty,
         ),
       for (final payment in payments)
         _PaymentRow(
           date: payment.createdAt,
           amount: payment.amount,
+          paymentId: payment.paymentId,
           onDelete: () => _deletePayment(payment),
         ),
     ];
@@ -249,12 +252,14 @@ class _PaymentRow extends StatelessWidget {
   const _PaymentRow({
     required this.date,
     required this.amount,
+    required this.paymentId,
     this.onDelete,
     this.hasButtonSpace = false,
   });
 
   final String? date;
   final double amount;
+  final int? paymentId;
   final VoidCallback? onDelete;
 
   /// Keeps the amount in line with rows that have a delete button.
@@ -264,14 +269,27 @@ class _PaymentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final day = DateTime.tryParse(date ?? '');
 
-    return SizedBox(
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              day == null ? 'unknown_date'.tr : formatDate(day),
-              style: AppText.body,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    day == null ? 'unknown_date'.tr : formatDate(day),
+                    style: AppText.body,
+                  ),
+                  if (paymentId != null)
+                    Text(
+                      Get.find<PaymentController>().paymentName(paymentId),
+                      style: AppText.detail,
+                    ),
+                ],
+              ),
             ),
           ),
           Text(formatMoney(amount), style: AppText.strong),
@@ -325,6 +343,8 @@ class _ItemRow extends StatelessWidget {
                   '${'sell_price'.tr} ${formatMoney(sellPrice)}',
                   style: AppText.detail,
                 ),
+              if (item.batchLabel case final batch?)
+                Text(batch, style: AppText.detail),
             ],
           ),
         ),

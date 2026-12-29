@@ -41,7 +41,7 @@ class ExpenseController extends GetxController {
               (categoryId == null || expense.categoryId == categoryId) &&
               (query.isEmpty ||
                   matches(expense.categoryName) ||
-                  matches(expense.paymentMethod) ||
+                  matches(expense.paymentLabel) ||
                   matches(expense.description)),
         )
         .toList();
