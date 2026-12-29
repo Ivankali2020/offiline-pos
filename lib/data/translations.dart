@@ -656,6 +656,14 @@ class AppTranslations extends Translations {
       'done': 'Done',
 
       // Stock movement and batches
+      'add_batch': 'Add batch',
+      'edit_batch': 'Edit batch',
+      'no_batches': 'No batch in stock',
+      'remove_expired': 'Remove expired',
+      'remove_expired_message': '@qty will be taken out of the stock.',
+      'stock_on_batches': 'Change the stock and the expiry date on the batch, on the page of the product.',
+      'variant_singular': 'Variant',
+      'guide_note_batches': 'With batch stock on, the stock of a new product becomes its first batch. After that, change the stock on the batch.',
       'expiring': 'Expiring',
       'one_expiring': '1 product expires soon',
       'n_expiring': '@n products expire soon',
@@ -1458,6 +1466,14 @@ class AppTranslations extends Translations {
       'done': 'ပြီးပါပြီ',
 
       // Stock movement and batches
+      'add_batch': 'Batch ထည့်ရန်',
+      'edit_batch': 'Batch ပြင်ရန်',
+      'no_batches': 'လက်ကျန်ရှိသော Batch မရှိပါ',
+      'remove_expired': 'သက်တမ်းကုန်များ ဖယ်ရှားမည်',
+      'remove_expired_message': '@qty ကို လက်ကျန်မှ ဖယ်ရှားပါမည်။',
+      'stock_on_batches': 'လက်ကျန်နှင့် သက်တမ်းကုန်ဆုံးရက်ကို ကုန်ပစ္စည်း စာမျက်နှာရှိ Batch တွင် ပြင်ပါ။',
+      'variant_singular': 'အမျိုးကွဲ',
+      'guide_note_batches': 'Batch အသုံးပြုနေစဉ် ကုန်ပစ္စည်းအသစ်၏ လက်ကျန်သည် ပထမဆုံး Batch ဖြစ်လာမည်။ ထို့နောက် လက်ကျန်ကို Batch တွင် ပြင်ပါ။',
       'expiring': 'သက်တမ်းကုန်ခါနီး',
       'one_expiring': 'ကုန်ပစ္စည်း 1 မျိုး သက်တမ်းကုန်ခါနီးပါပြီ',
       'n_expiring': 'ကုန်ပစ္စည်း @n မျိုး သက်တမ်းကုန်ခါနီးပါပြီ',

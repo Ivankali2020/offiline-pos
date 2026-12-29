@@ -154,11 +154,8 @@ class _MovementCard extends StatelessWidget {
     final expiry = DateTime.tryParse(movement.expiredDate ?? '');
     final variant = movement.variantName?.trim() ?? '';
     final details = [
-      [if (time != null) formatTime(time), ?movement.invoiceNumber],
-      [
-        if (variant.isNotEmpty) variant,
-        if (expiry != null) 'expires_on'.trParams({'date': formatDate(expiry)}),
-      ],
+      if (variant.isNotEmpty) variant,
+      if (expiry != null) 'expires_on'.trParams({'date': formatDate(expiry)}),
     ];
     final sign = movement.quantity > 0 ? '+' : '';
 
@@ -177,9 +174,17 @@ class _MovementCard extends StatelessWidget {
                   'movement_${movement.type.value}'.tr,
                   style: AppText.strong,
                 ),
-                for (final parts in details)
-                  if (parts.isNotEmpty)
-                    Text(parts.join(' · '), style: AppText.detail),
+                Text(
+                  [
+                    if (time != null) formatTime(time),
+                    ?movement.invoiceNumber,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.detail,
+                ),
+                if (details.isNotEmpty)
+                  Text(details.join(' · '), style: AppText.detail),
               ],
             ),
           ),

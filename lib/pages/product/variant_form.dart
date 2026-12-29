@@ -1,5 +1,7 @@
+import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/pages/product/attribute_fields.dart';
+import 'package:abpos/pages/product/batch_section.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/utils/validators.dart';
@@ -38,6 +40,11 @@ class VariantForm extends StatefulWidget {
 
 class _VariantFormState extends State<VariantForm> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Whether the stock and the expiry date are changed on the batches. A variant
+  /// that is not stored yet has none.
+  late final _isStockOnBatches =
+      widget.variant?.id != null && Get.find<ProductController>().usesBatches;
 
   late final _name = TextEditingController(text: widget.variant?.name);
   late final _sku = TextEditingController(text: widget.variant?.sku);
@@ -108,13 +115,19 @@ class _VariantFormState extends State<VariantForm> {
               onScan: (code) => _sku.text = code,
             ),
           ),
-          CustomTextField(
-            controller: _stock,
-            label: 'stock'.tr,
-            isRequired: true,
-            keyboardType: TextInputType.number,
-            validator: requiredCount,
-          ),
+          if (_isStockOnBatches)
+            StockOnBatches(
+              label: 'stock'.tr,
+              stock: widget.variant!.stockQuantity,
+            )
+          else
+            CustomTextField(
+              controller: _stock,
+              label: 'stock'.tr,
+              isRequired: true,
+              keyboardType: TextInputType.number,
+              validator: requiredCount,
+            ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpace.md,
@@ -139,7 +152,8 @@ class _VariantFormState extends State<VariantForm> {
               ),
             ],
           ),
-          CustomDateField(controller: _expiry, label: 'expired_date'.tr),
+          if (!_isStockOnBatches)
+            CustomDateField(controller: _expiry, label: 'expired_date'.tr),
           AttributeFields(drafts: widget.drafts),
           FormActionButtons(
             confirmLabel: widget.variant == null ? 'add'.tr : 'save'.tr,

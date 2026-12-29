@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/pages/product/product_guide_example.dart';
 import 'package:abpos/pages/product/product_unit_row.dart';
 import 'package:abpos/pages/product/variant_row.dart';
@@ -64,6 +65,7 @@ class ProductGuidePage extends StatelessWidget {
         'guide_note_base'.tr,
         'guide_note_both'.tr,
         'guide_note_whole'.tr,
+        if (Get.find<ProductController>().usesBatches) 'guide_note_batches'.tr,
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
+import 'package:abpos/pages/product/batch_section.dart';
 import 'package:abpos/pages/product/product_unit_row.dart';
 import 'package:abpos/pages/product/variant_row.dart';
 import 'package:abpos/routes/app_routes.dart';
@@ -87,6 +88,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             const SizedBox(height: AppSpace.md),
             _buildDetails(product),
             ?_buildUnits(product),
+            if (_controller.usesBatches) ...[
+              const SizedBox(height: AppSpace.md),
+              BatchSection(product: product),
+            ],
             if (product.hasVariant) ...[
               const SizedBox(height: AppSpace.md),
               AppSection(

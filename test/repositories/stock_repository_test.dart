@@ -347,6 +347,18 @@ void main() {
       await expectConsistent();
     });
 
+    test('a product without its base unit keeps its batches', () async {
+      final id = await addBiogesic();
+      await stock.setBatchStock(true);
+      await buyStrips(id, 10);
+      final product = biogesic(id: id, stock: 124, buyPrice: 120);
+      await ProductRepository().update(
+        Product.fromMap({...product.toMap(), 'base_unit_id': null}),
+      );
+      expect(await left(), ['24 2099-03-31', '100 2099-12-31']);
+      await expectConsistent();
+    });
+
     test('another base unit starts with one new batch', () async {
       final id = await addBiogesic();
       await stock.setBatchStock(true);

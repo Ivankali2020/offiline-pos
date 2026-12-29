@@ -256,6 +256,44 @@ class ProductController extends GetxController {
     _refreshDashboard();
   }
 
+  Future<void> addBatch(
+    StockKey key, {
+    required int quantity,
+    String? expiredDate,
+    String? batchNumber,
+  }) async {
+    await _stockRepository.addBatch(
+      key,
+      quantity: quantity,
+      expiredDate: expiredDate,
+      batchNumber: batchNumber,
+    );
+    await loadProducts();
+    _refreshDashboard();
+  }
+
+  Future<void> updateBatch(
+    ProductBatch batch, {
+    required int quantityLeft,
+    String? expiredDate,
+    String? batchNumber,
+  }) async {
+    await _stockRepository.updateBatch(
+      batch,
+      quantityLeft: quantityLeft,
+      expiredDate: expiredDate,
+      batchNumber: batchNumber,
+    );
+    await loadProducts();
+    _refreshDashboard();
+  }
+
+  Future<void> removeExpired(ProductBatch batch) async {
+    await _stockRepository.removeExpired(batch);
+    await loadProducts();
+    _refreshDashboard();
+  }
+
   void _refreshDashboard() {
     if (Get.isRegistered<DashboardController>()) {
       Get.find<DashboardController>().loadMetrics();
