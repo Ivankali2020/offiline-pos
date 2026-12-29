@@ -24,6 +24,8 @@ import 'package:abpos/pages/manage/catalog_guide_page.dart';
 import 'package:abpos/pages/manage/category_page.dart';
 import 'package:abpos/pages/manage/attribute_form_page.dart';
 import 'package:abpos/pages/manage/attribute_guide_page.dart';
+import 'package:abpos/pages/manual/manual_chapter_page.dart';
+import 'package:abpos/pages/manual/manual_page.dart';
 import 'package:abpos/pages/manage/attribute_page.dart';
 import 'package:abpos/pages/manage/payment_page.dart';
 import 'package:abpos/pages/manage/supplier_page.dart';
@@ -117,5 +119,10 @@ abstract class AppPages {
     GetPage(name: AppRoutes.printers, page: () => const PrinterPage()),
     GetPage(name: AppRoutes.update, page: () => const UpdatePage()),
     GetPage(name: AppRoutes.overview, page: () => const OverviewPage()),
+    GetPage(name: AppRoutes.manual, page: () => const ManualPage()),
+    GetPage(
+      name: AppRoutes.manualChapter,
+      page: () => const ManualChapterPage(),
+    ),
   ];
 }

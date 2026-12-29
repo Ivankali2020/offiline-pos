@@ -111,6 +111,7 @@ Receipts are printed as images, not ESC/POS text. `services/receipt_builder.dart
 - Getters like `filteredX` run on every build, so do not parse a date per row there. Filter `created_at` texts with `DateRange.toTextFilter`.
 - `Text` gets the chosen font from the theme. A style that replaces the one around it (`textStyle` of a button, a `TextPainter`) needs `.withAppFont(context)`. Receipts always use `monospace`.
 - The info button (`AppGuideButton`) opens a guide built with `AppGuidePage`: `ProductGuidePage` from the product form, `CatalogGuidePage` from Brands and Categories, `UnitGuidePage` from Units, `AttributeGuidePage` from Attributes, and `BatchGuidePage` and `CashRegisterGuidePage`, which also turn their feature on and off. They state rules of the app, so change their `…guide_` texts when those rules change.
+- The user guide is in Burmese only: `README.md` holds the contents and `guide/` one file per chapter. GitHub shows them, and the app shows the same files on `ManualPage` (More → User guide) through `utils/manual_markdown.dart`, which knows only the Markdown that they use. A new picture folder needs a line in `pubspec.yaml`. `test/pages/manual_test.dart` checks every chapter, link and picture.
 - Colours, spacing and text styles come from `theme/app_theme.dart`; amounts and dates from `utils/formatters.dart`. No subtitles, gradients or shadows.
 
 ## Tests

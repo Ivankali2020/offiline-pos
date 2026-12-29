@@ -36,4 +36,6 @@ abstract class AppRoutes {
   static const printers = '/printers';
   static const overview = '/overview';
   static const update = '/update';
+  static const manual = '/manual';
+  static const manualChapter = '/manual/chapter';
 }

@@ -73,6 +73,7 @@ class MorePage extends StatelessWidget {
         () => AppLinkGroup(
           title: 'system'.tr,
           links: [
+            _link('user_guide', LucideIcons.bookOpen, AppRoutes.manual),
             _link('settings', LucideIcons.settings, AppRoutes.settings),
             _link('printers', LucideIcons.printer, AppRoutes.printers),
             _link(
