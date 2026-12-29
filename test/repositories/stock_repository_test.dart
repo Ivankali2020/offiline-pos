@@ -260,6 +260,42 @@ void main() {
       await expectConsistent();
     });
 
+    test('the first time, every product with stock gets one batch', () async {
+      final withUnit = await addBiogesic(expiredDate: '2099-03-31 00:00:00');
+      await addBiogesic(stock: 0);
+      final withVariants = await addBiogesic(stock: 0, expiredDate: null);
+      await db.update(
+        'products',
+        {'has_variant': 1},
+        where: 'id = ?',
+        whereArgs: [withVariants],
+      );
+      for (final (name, count) in [('M', 5), ('L', -2)]) {
+        await db.insert('variants', {
+          'product_id': withVariants,
+          'name': name,
+          'stock_quantity': count,
+          'sell_price': 5000,
+          'buy_price': 3000,
+        });
+      }
+
+      await stock.setBatchStock(true);
+      final rows = await batches();
+      expect(rows.map((batch) => (batch.productId, batch.variantId)), [
+        (withUnit, null),
+        (withVariants, 1),
+      ]);
+      expect(await left(), ['24 2099-03-31', '5 null']);
+      expect(rows.first.unitPrices, {'Strip': 1300});
+      expect((rows.last.buyPrice, rows.last.sellPrice), (3000, 5000));
+      expect((await db.query('products')).map((row) => row['expired_date']), [
+        '2099-03-31',
+        null,
+        null,
+      ]);
+    });
+
     test('turning it off and on again makes the batches add up', () async {
       final id = await addBiogesic();
       await stock.setBatchStock(true);

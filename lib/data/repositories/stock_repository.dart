@@ -308,19 +308,7 @@ class StockRepository {
         'batch_stock_enabled': isOn ? 1 : 0,
         'updated_at': _now(),
       });
-      if (!isOn) return;
-
-      final rows = await txn.rawQuery('''
-        SELECT id AS product_id, NULL AS variant_id FROM products
-        UNION ALL
-        SELECT product_id, id FROM variants
-      ''');
-      for (final row in rows) {
-        await _settle(txn, (
-          productId: row['product_id'] as int,
-          variantId: row['variant_id'] as int?,
-        ));
-      }
+      if (isOn) await _settleAll(txn);
     });
   }
 
@@ -532,6 +520,80 @@ class StockRepository {
       );
     }
     return id;
+  }
+
+  /// Does [_settle] for all products and variants. One call for each of them
+  /// would take many seconds in a big shop.
+  static Future<void> _settleAll(Transaction txn) async {
+    const sources = [
+      (
+        table: 'products',
+        productId: 'products.id',
+        variantId: 'NULL',
+        stock:
+            'CASE WHEN products.has_variant = 1 THEN 0 '
+            'ELSE MAX(products.stock_quantity, 0) END',
+      ),
+      (
+        table: 'variants',
+        productId: 'variants.product_id',
+        variantId: 'variants.id',
+        stock: 'MAX(variants.stock_quantity, 0)',
+      ),
+    ];
+    final now = _now();
+    final lastId = Sqflite.firstIntValue(
+      await txn.rawQuery('SELECT IFNULL(MAX(id), 0) FROM product_batches'),
+    );
+
+    for (final (:table, :productId, :variantId, :stock) in sources) {
+      final batches =
+          'product_batches b WHERE b.product_id = $productId '
+          'AND b.variant_id IS $variantId AND b.quantity_left > 0';
+
+      await txn.execute(
+        '''
+        INSERT INTO product_batches (
+          product_id, variant_id, expired_date, received_at, quantity_in,
+          quantity_left, buy_price, sell_price, created_at, updated_at
+        )
+        SELECT $productId, $variantId,
+          CASE WHEN LENGTH(TRIM(expired_date)) >= 10
+            THEN SUBSTR(TRIM(expired_date), 1, 10) END,
+          ?, stock_quantity, stock_quantity, buy_price, sell_price, ?, ?
+        FROM $table
+        WHERE $stock > 0 AND NOT EXISTS (SELECT 1 FROM $batches)
+        ''',
+        [now, now, now],
+      );
+
+      final different = await txn.rawQuery('''
+        SELECT $productId AS product_id, $variantId AS variant_id FROM $table
+        WHERE $stock <> (SELECT IFNULL(SUM(b.quantity_left), 0) FROM $batches)
+        ''');
+      for (final row in different) {
+        await _settle(txn, (
+          productId: row['product_id'] as int,
+          variantId: row['variant_id'] as int?,
+        ));
+      }
+
+      await txn.execute('''
+        UPDATE $table
+        SET expired_date = (SELECT MIN(b.expired_date) FROM $batches)
+        ''');
+    }
+
+    // [_insertBatch] has already copied the prices of its own batches.
+    await txn.execute(
+      '''
+      INSERT OR IGNORE INTO product_batch_units (batch_id, unit_id, selling_price)
+      SELECT b.id, u.unit_id, u.selling_price FROM product_batches b
+      JOIN product_units u ON u.product_id = b.product_id
+      WHERE b.id > ? AND b.variant_id IS NULL
+      ''',
+      [lastId],
+    );
   }
 
   /// Makes the batches add up to the stock, and keeps the earliest expiry date on
