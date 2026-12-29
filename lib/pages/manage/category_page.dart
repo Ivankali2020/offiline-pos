@@ -1,7 +1,9 @@
 import 'package:abpos/controllers/category_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/category.dart';
+import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/utils/formatters.dart';
+import 'package:abpos/widgets/app_guide.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
 import 'package:abpos/widgets/app_page.dart';
@@ -28,6 +30,12 @@ class CategoryPage extends StatelessWidget {
         hint: 'search_categories'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
       ),
+      actions: [
+        AppGuideButton(
+          title: 'catalog_guide_title'.tr,
+          route: AppRoutes.catalogGuide,
+        ),
+      ],
       onAdd: () => _edit(context, controller),
       body: Obx(() {
         final productCounts = <int, int>{};

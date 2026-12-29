@@ -1,6 +1,7 @@
 import 'package:abpos/controllers/attribute_controller.dart';
 import 'package:abpos/models/attribute.dart';
 import 'package:abpos/routes/app_routes.dart';
+import 'package:abpos/widgets/app_guide.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
 import 'package:abpos/widgets/app_page.dart';
@@ -45,6 +46,12 @@ class AttributePage extends StatelessWidget {
         hint: 'search_attributes'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
       ),
+      actions: [
+        AppGuideButton(
+          title: 'attribute_guide_title'.tr,
+          route: AppRoutes.attributeGuide,
+        ),
+      ],
       onAdd: _edit,
       body: Obx(
         () => AppListView(

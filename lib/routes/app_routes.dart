@@ -3,6 +3,7 @@ abstract class AppRoutes {
   static const home = '/';
   static const productList = '/products';
   static const productForm = '/products/add';
+  static const productGuide = '/products/guide';
   static const productDetail = '/products/detail';
   static const checkout = '/checkout';
   static const orders = '/orders';
@@ -19,6 +20,9 @@ abstract class AppRoutes {
   static const brands = '/brands';
   static const units = '/units';
   static const categories = '/categories';
+  static const catalogGuide = '/catalog-guide';
+  static const unitGuide = '/unit-guide';
+  static const attributeGuide = '/attribute-guide';
   static const attributes = '/attributes';
   static const attributeForm = '/attributes/form';
   static const expenses = '/expenses';

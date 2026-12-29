@@ -93,16 +93,25 @@ class AppEmptyState extends StatelessWidget {
 
 /// A labelled number, for example `Gross profit / 25,000 Ks`.
 class AppStat extends StatelessWidget {
-  const AppStat({super.key, required this.label, required this.value});
+  const AppStat({
+    super.key,
+    required this.label,
+    required this.value,
+    this.spacing = 0,
+  });
 
   final String label;
   final String value;
+
+  /// Between the label and the number.
+  final double spacing;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: spacing,
       children: [
         Text(
           label,
@@ -135,7 +144,7 @@ class AppStatGrid extends StatelessWidget {
         for (final MapEntry(key: label, value: value) in stats.entries)
           AppCard(
             padding: const EdgeInsets.all(AppSpace.lg),
-            child: AppStat(label: label, value: value),
+            child: AppStat(label: label, value: value, spacing: AppSpace.sm),
           ),
       ],
     );

@@ -21,6 +21,7 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_action_bar.dart';
 import 'package:abpos/widgets/app_card.dart';
+import 'package:abpos/widgets/app_guide.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_page.dart';
 import 'package:abpos/widgets/confirm_action.dart';
@@ -301,6 +302,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
   Widget build(BuildContext context) {
     return AppPage(
       title: _stored == null ? 'add_product'.tr : 'edit_product_btn'.tr,
+      actions: [
+        AppGuideButton(title: 'guide_title'.tr, route: AppRoutes.productGuide),
+      ],
       bottomBar: AppBottomActionBar(
         actionLabel: 'save'.tr,
         onPressed: _isLoading || _isSaving ? null : _save,

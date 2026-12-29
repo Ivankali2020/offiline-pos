@@ -1,6 +1,8 @@
 import 'package:abpos/controllers/unit_controller.dart';
 import 'package:abpos/models/unit.dart';
+import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/utils/validators.dart';
+import 'package:abpos/widgets/app_guide.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
 import 'package:abpos/widgets/app_list_view.dart';
 import 'package:abpos/widgets/app_page.dart';
@@ -27,6 +29,12 @@ class UnitPage extends StatelessWidget {
         hint: 'search_units'.tr,
         onChanged: (value) => controller.searchQuery.value = value,
       ),
+      actions: [
+        AppGuideButton(
+          title: 'unit_guide_title'.tr,
+          route: AppRoutes.unitGuide,
+        ),
+      ],
       onAdd: () => _edit(context, controller),
       body: Obx(
         () => AppListView(

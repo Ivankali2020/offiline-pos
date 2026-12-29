@@ -11,15 +11,19 @@ import 'package:abpos/pages/purchase/purchase_history_page.dart';
 import 'package:abpos/pages/purchase/purchase_product_picker_page.dart';
 import 'package:abpos/pages/product/product_form_page.dart';
 import 'package:abpos/pages/product/product_detail_page.dart';
+import 'package:abpos/pages/product/product_guide_page.dart';
 import 'package:abpos/pages/product/product_list_page.dart';
 import 'package:abpos/pages/settings/settings_page.dart';
 import 'package:abpos/pages/settings/update_page.dart';
 import 'package:abpos/pages/manage/brand_page.dart';
+import 'package:abpos/pages/manage/catalog_guide_page.dart';
 import 'package:abpos/pages/manage/category_page.dart';
 import 'package:abpos/pages/manage/attribute_form_page.dart';
+import 'package:abpos/pages/manage/attribute_guide_page.dart';
 import 'package:abpos/pages/manage/attribute_page.dart';
 import 'package:abpos/pages/manage/payment_page.dart';
 import 'package:abpos/pages/manage/supplier_page.dart';
+import 'package:abpos/pages/manage/unit_guide_page.dart';
 import 'package:abpos/pages/manage/unit_page.dart';
 import 'package:abpos/pages/expense/expense_category_page.dart';
 import 'package:abpos/pages/expense/expense_chart_page.dart';
@@ -47,6 +51,7 @@ abstract class AppPages {
       page: () => const ProductDetailPage(),
     ),
     GetPage(name: AppRoutes.productForm, page: () => const ProductFormPage()),
+    GetPage(name: AppRoutes.productGuide, page: () => const ProductGuidePage()),
     GetPage(name: AppRoutes.checkout, page: () => const CheckoutPage()),
     GetPage(name: AppRoutes.orders, page: () => const OrderHistoryPage()),
     GetPage(
@@ -74,6 +79,12 @@ abstract class AppPages {
     GetPage(name: AppRoutes.brands, page: () => const BrandPage()),
     GetPage(name: AppRoutes.units, page: () => const UnitPage()),
     GetPage(name: AppRoutes.categories, page: () => const CategoryPage()),
+    GetPage(name: AppRoutes.catalogGuide, page: () => const CatalogGuidePage()),
+    GetPage(name: AppRoutes.unitGuide, page: () => const UnitGuidePage()),
+    GetPage(
+      name: AppRoutes.attributeGuide,
+      page: () => const AttributeGuidePage(),
+    ),
     GetPage(name: AppRoutes.attributes, page: () => const AttributePage()),
     GetPage(
       name: AppRoutes.attributeForm,
