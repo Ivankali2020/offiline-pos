@@ -1,7 +1,7 @@
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/theme/app_theme.dart';
-import 'package:abpos/utils/date_range.dart';
+import 'package:abpos/utils/expiry.dart';
 import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/widgets/app_card.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
@@ -23,7 +23,7 @@ class ProductCard extends StatelessWidget {
     this.quantity = 0,
     this.menu = const [],
     this.padding = const EdgeInsets.all(AppSpace.md),
-    this.showExpiry = false,
+    this.expiredDate,
   });
 
   final Product product;
@@ -37,7 +37,9 @@ class ProductCard extends StatelessWidget {
   final int quantity;
   final List<AppMenuItem> menu;
   final EdgeInsetsGeometry padding;
-  final bool showExpiry;
+
+  /// Shown when given.
+  final String? expiredDate;
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +99,7 @@ class ProductCard extends StatelessWidget {
               ),
             const SizedBox(height: AppSpace.sm),
             Text(price, style: AppText.strong),
-            if (showExpiry) ?_buildExpiry(),
+            ?_buildExpiry(),
           ],
         ),
       ),
@@ -105,22 +107,31 @@ class ProductCard extends StatelessWidget {
   }
 
   Widget? _buildExpiry() {
-    final expiry = DateTime.tryParse(product.expiredDate?.trim() ?? '');
+    final expiry = DateTime.tryParse(expiredDate?.trim() ?? '');
     if (expiry == null) return null;
 
-    final days = DateRange.dayCount(DateTime.now(), expiry) - 1;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: days < 0
-          ? AppBadge('expired'.tr, color: AppColors.danger)
-          : days <= 30
-          ? AppBadge('expiring_soon'.tr, color: AppColors.warning)
-          : Text(
-              'expires_on'.trParams({'date': formatDate(expiry)}),
-              style: AppText.detail,
-            ),
+      child:
+          expiryBadge(expiredDate) ??
+          Text(
+            'expires_on'.trParams({'date': formatDate(expiry)}),
+            style: AppText.detail,
+          ),
     );
   }
+}
+
+/// Red for an expired date, orange for one that is near, and nothing for any
+/// other.
+AppBadge? expiryBadge(String? date) {
+  final check = ExpiryCheck(DateTime.now());
+  if (check.isExpired(date)) {
+    return AppBadge('expired'.tr, color: AppColors.danger);
+  }
+  return check.isNear(date)
+      ? AppBadge('expiring_soon'.tr, color: AppColors.warning)
+      : null;
 }
 
 /// How much is left: red when out of stock, orange at or below [limit].

@@ -38,10 +38,10 @@ class _MainShellState extends State<MainShell> {
           Get.find<OrderController>().showRange(range);
           _selectFresh(_ordersIndex);
         },
-        onOpenOutOfStock: () {
+        onOpenProducts: (filter) {
           Get.find<ProductController>()
             ..resetFilters()
-            ..stockFilter.value = StockFilter.out;
+            ..stockFilter.value = filter;
           _selectFresh(_productsIndex);
         },
       ),

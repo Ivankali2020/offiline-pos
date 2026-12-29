@@ -76,12 +76,11 @@ class ProductListPage extends StatelessWidget {
       ),
       chips: [
         for (final filter in StockFilter.values)
-          ChoiceChip(
-            label: Text(
-              '${filter.label} · ${formatNumber(controller.countStock(filter))}',
-            ),
-            selected: controller.stockFilter.value == filter,
-            onSelected: (_) => controller.stockFilter.value = filter,
+          _StockChip(
+            filter: filter,
+            count: controller.countStock(filter),
+            isSelected: controller.stockFilter.value == filter,
+            onSelected: () => controller.stockFilter.value = filter,
           ),
       ],
     );
@@ -119,7 +118,7 @@ class ProductListPage extends StatelessWidget {
       stock: controller.availableStock(product),
       price: controller.priceLabel(product),
       padding: const EdgeInsets.all(AppSpace.lg),
-      showExpiry: true,
+      expiredDate: controller.expiryOf(product),
       onTap: () => Get.toNamed(AppRoutes.productDetail, arguments: product),
       menu: [
         AppMenuItem.edit(
@@ -134,6 +133,45 @@ class ProductListPage extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Scrolls into view when the page opens with it, because Home also opens the
+/// last one of the row.
+class _StockChip extends StatefulWidget {
+  const _StockChip({
+    required this.filter,
+    required this.count,
+    required this.isSelected,
+    required this.onSelected,
+  });
+
+  final StockFilter filter;
+  final int count;
+  final bool isSelected;
+  final VoidCallback onSelected;
+
+  @override
+  State<_StockChip> createState() => _StockChipState();
+}
+
+class _StockChipState extends State<_StockChip> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.isSelected) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text('${widget.filter.label} · ${formatNumber(widget.count)}'),
+      selected: widget.isSelected,
+      onSelected: (_) => widget.onSelected(),
     );
   }
 }

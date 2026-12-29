@@ -52,7 +52,8 @@ class ProductRepository {
         whereArgs: [product.id],
       );
       final key = (productId: product.id!, variantId: null);
-      if (product.baseUnitId != old.baseUnitId) {
+      // Without a base unit the stock still counts the same.
+      if (product.baseUnitId != null && product.baseUnitId != old.baseUnitId) {
         await StockRepository.closeBatches(txn, key);
       }
       await StockRepository.updateBatchPrices(

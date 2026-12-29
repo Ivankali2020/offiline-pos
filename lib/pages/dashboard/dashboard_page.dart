@@ -23,7 +23,7 @@ class DashboardPage extends StatelessWidget {
     super.key,
     required this.onNewSale,
     required this.onOpenOrders,
-    required this.onOpenOutOfStock,
+    required this.onOpenProducts,
   });
 
   /// Opens the Sell tab.
@@ -32,8 +32,8 @@ class DashboardPage extends StatelessWidget {
   /// Opens the Orders tab with the orders of these days.
   final ValueChanged<DateRange> onOpenOrders;
 
-  /// Opens the Products tab with the products that ran out.
-  final VoidCallback onOpenOutOfStock;
+  /// Opens the Products tab with the products in this filter.
+  final ValueChanged<StockFilter> onOpenProducts;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +76,16 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
           ),
-          _StockAlert(onTap: onOpenOutOfStock),
+          _StockAlert(
+            filter: StockFilter.out,
+            noun: 'out_of_stock',
+            onTap: onOpenProducts,
+          ),
+          _StockAlert(
+            filter: StockFilter.expiring,
+            noun: 'expiring',
+            onTap: onOpenProducts,
+          ),
           const SizedBox(height: AppSpace.sm),
           _BestSellers(controller: controller),
         ],
@@ -143,24 +152,33 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
+/// How many products are in [filter]. Hidden when there are none.
 class _StockAlert extends StatelessWidget {
-  const _StockAlert({required this.onTap});
+  const _StockAlert({
+    required this.filter,
+    required this.noun,
+    required this.onTap,
+  });
 
-  final VoidCallback onTap;
+  final StockFilter filter;
+
+  /// For [formatCount].
+  final String noun;
+  final ValueChanged<StockFilter> onTap;
 
   @override
   Widget build(BuildContext context) {
     final products = Get.find<ProductController>();
 
     return Obx(() {
-      final count = products.countStock(StockFilter.out);
+      final count = products.countStock(filter);
       if (count == 0) return const SizedBox.shrink();
 
       return Padding(
         padding: const EdgeInsets.only(top: AppSpace.sm),
         child: AppCard(
           padding: const EdgeInsets.all(AppSpace.lg),
-          onTap: onTap,
+          onTap: () => onTap(filter),
           child: Row(
             children: [
               const Icon(
@@ -170,10 +188,7 @@ class _StockAlert extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.md),
               Expanded(
-                child: Text(
-                  formatCount('out_of_stock', count),
-                  style: AppText.body,
-                ),
+                child: Text(formatCount(noun, count), style: AppText.body),
               ),
               const Icon(
                 LucideIcons.chevronRight,

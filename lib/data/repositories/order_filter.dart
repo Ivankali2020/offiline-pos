@@ -30,19 +30,23 @@ OrderFilter orderFilter(String query, DateRange range) =>
 
 extension OrderFilterSql on OrderFilter {
   /// The condition for an order `o`, and its arguments. The text is searched in
-  /// each of [columns], which are SQL expressions.
-  (String, List<Object?>) toSql(List<String> columns) {
+  /// each of [columns], which are SQL expressions. Rows without an order have
+  /// their own [time].
+  (String, List<Object?>) toSql(
+    List<String> columns, {
+    String time = orderTime,
+  }) {
     final start = this.start, end = this.end;
     final conditions = <String>['1'];
     final arguments = <Object?>[];
 
     if (start != null) {
-      conditions.add('$orderTime >= ?');
+      conditions.add('$time >= ?');
       arguments.add(formatDateInput(start));
     }
     if (end != null) {
       // Before the next day, so that the time of the last day does not matter.
-      conditions.add('$orderTime < ?');
+      conditions.add('$time < ?');
       arguments.add(
         formatDateInput(DateTime(end.year, end.month, end.day + 1)),
       );

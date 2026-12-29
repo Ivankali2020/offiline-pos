@@ -35,6 +35,7 @@ String formatForInput(double? value) {
 /// [units] are smallest first. Without units this is only the number.
 String formatStock(int stock, List<ProductUnit> units) {
   if (units.isEmpty) return formatNumber(stock);
+  if (stock < 0) return '-${formatStock(-stock, units)}';
 
   final parts = <String>[];
   num rest = stock;

@@ -12,6 +12,7 @@ import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/unit.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/pages/product/attribute_fields.dart';
+import 'package:abpos/pages/product/batch_section.dart';
 import 'package:abpos/pages/product/product_units_section.dart';
 import 'package:abpos/pages/product/variant_form.dart';
 import 'package:abpos/pages/product/variant_row.dart';
@@ -141,6 +142,14 @@ class _ProductFormPageState extends State<ProductFormPage> {
       _baseUnitId != null &&
       _baseUnitId != _stored.baseUnitId;
 
+  /// The stored product while its stock and expiry date are changed on its
+  /// batches, or null when they are typed in here. Another base unit closes the
+  /// batches, so then both are typed in again.
+  Product? get _stockOnBatches =>
+      _controller.usesBatches && _stored?.hasVariant == false && !_mustRecount
+      ? _stored
+      : null;
+
   /// Asks when the unit changed but the numbers did not, because 8 boxes are
   /// not 8 tablets.
   Future<bool> _confirmNumbers() async {
@@ -219,6 +228,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
     }
 
     final now = DateTime.now().toIso8601String();
+    // The fields may still have what was typed in for another base unit.
+    final onBatches = _stockOnBatches;
     return Product(
       id: _stored?.id,
       sellerId: _stored?.sellerId ?? 1,
@@ -233,10 +244,12 @@ class _ProductFormPageState extends State<ProductFormPage> {
       stockThreshold: int.parse(_lowStockLimit.text.trim()),
       sku: text(_sku),
       // Variants have their own stock and prices.
-      stockQuantity: _hasVariant ? 0 : int.parse(_stock.text.trim()),
+      stockQuantity: _hasVariant
+          ? 0
+          : onBatches?.stockQuantity ?? int.parse(_stock.text.trim()),
       sellPrice: _hasVariant ? 0 : double.parse(_sellPrice.text.trim()),
       buyPrice: _hasVariant ? 0 : double.parse(_buyPrice.text.trim()),
-      expiredDate: text(_expiry),
+      expiredDate: onBatches == null ? text(_expiry) : onBatches.expiredDate,
       baseUnitId: _baseUnitId,
       hasVariant: _hasVariant,
       isActive: _stored?.isActive ?? true,
@@ -422,6 +435,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
   }
 
   Widget _buildInventory() {
+    final onBatches = _stockOnBatches;
+
     return AppSection(
       title: 'inventory_pricing'.tr,
       child: Column(
@@ -437,22 +452,29 @@ class _ProductFormPageState extends State<ProductFormPage> {
               onScan: (code) => _sku.text = code,
             ),
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpace.md,
-            children: [
-              Expanded(
-                child: CustomTextField(
-                  controller: _stock,
-                  label: _labelInUnit('stock'),
-                  isRequired: true,
-                  keyboardType: TextInputType.number,
-                  validator: requiredCount,
+          if (onBatches != null) ...[
+            StockOnBatches(
+              label: _labelInUnit('stock'),
+              stock: onBatches.stockQuantity,
+            ),
+            _buildLowStockLimit(),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpace.md,
+              children: [
+                Expanded(
+                  child: CustomTextField(
+                    controller: _stock,
+                    label: _labelInUnit('stock'),
+                    isRequired: true,
+                    keyboardType: TextInputType.number,
+                    validator: requiredCount,
+                  ),
                 ),
-              ),
-              Expanded(child: _buildLowStockLimit()),
-            ],
-          ),
+                Expanded(child: _buildLowStockLimit()),
+              ],
+            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -483,7 +505,8 @@ class _ProductFormPageState extends State<ProductFormPage> {
               _buildProfit(),
             ],
           ),
-          CustomDateField(controller: _expiry, label: 'expired_date'.tr),
+          if (onBatches == null)
+            CustomDateField(controller: _expiry, label: 'expired_date'.tr),
         ],
       ),
     );
