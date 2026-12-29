@@ -251,6 +251,8 @@ class _PurchaseLineTile extends StatelessWidget {
                       '${'sell'.tr} ${formatMoney(item.sellPrice ?? 0)}',
                       style: AppText.detail,
                     ),
+                    if (item.batchLabel case final batch?)
+                      Text(batch, style: AppText.detail),
                   ],
                 ),
               ),

@@ -343,6 +343,8 @@ class _ItemRow extends StatelessWidget {
                   '${'sell_price'.tr} ${formatMoney(sellPrice)}',
                   style: AppText.detail,
                 ),
+              if (item.batchLabel case final batch?)
+                Text(batch, style: AppText.detail),
             ],
           ),
         ),

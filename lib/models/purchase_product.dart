@@ -1,4 +1,6 @@
 import 'package:abpos/models/product_unit.dart';
+import 'package:abpos/utils/formatters.dart';
+import 'package:get/get.dart';
 
 /// What is typed in for one line of a purchase. The quantity and the prices are
 /// for [unit], which is null for a product without units. The expiry date, as
@@ -71,6 +73,16 @@ class PurchaseProduct {
     final variant = variantName?.trim() ?? '';
     final product = productName ?? '#$productId';
     return variant.isEmpty ? product : '$product · $variant';
+  }
+
+  /// `Expires 31 Mar 2099 · Batch number A12`, or null without both.
+  String? get batchLabel {
+    final expiry = DateTime.tryParse(expiredDate ?? '');
+    final texts = [
+      if (expiry != null) 'expires_on'.trParams({'date': formatDate(expiry)}),
+      if (batchNumber case final number?) '${'batch_number'.tr} $number',
+    ];
+    return texts.isEmpty ? null : texts.join(' · ');
   }
 
   factory PurchaseProduct.fromMap(Map<String, Object?> map) {

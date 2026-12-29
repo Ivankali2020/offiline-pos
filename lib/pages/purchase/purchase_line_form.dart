@@ -1,3 +1,4 @@
+import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/theme/app_theme.dart';
@@ -5,6 +6,7 @@ import 'package:abpos/utils/formatters.dart';
 import 'package:abpos/utils/validators.dart';
 import 'package:abpos/widgets/app_bottom_sheet.dart';
 import 'package:abpos/widgets/app_filters.dart';
+import 'package:abpos/widgets/form/custom_date_field.dart';
 import 'package:abpos/widgets/form/custom_text_field.dart';
 import 'package:abpos/widgets/form/form_action_buttons.dart';
 import 'package:flutter/material.dart';
@@ -55,12 +57,18 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
   late final _sellPrice = TextEditingController(
     text: formatForInput(widget.line.sellPrice),
   );
+  late final _expiry = TextEditingController(text: widget.line.expiredDate);
+  late final _batchNumber = TextEditingController(
+    text: widget.line.batchNumber,
+  );
 
   @override
   void dispose() {
     _quantity.dispose();
     _costPrice.dispose();
     _sellPrice.dispose();
+    _expiry.dispose();
+    _batchNumber.dispose();
     super.dispose();
   }
 
@@ -84,8 +92,8 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
       quantity: int.parse(_quantity.text.trim()),
       costPrice: double.parse(_costPrice.text.trim()),
       sellPrice: double.parse(_sellPrice.text.trim()),
-      expiredDate: widget.line.expiredDate,
-      batchNumber: widget.line.batchNumber,
+      expiredDate: textOrNull(_expiry.text),
+      batchNumber: textOrNull(_batchNumber.text),
     ));
   }
 
@@ -149,6 +157,10 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
               ),
             ],
           ),
+          if (Get.find<SettingsController>().usesBatches) ...[
+            CustomDateField(controller: _expiry, label: 'expired_date'.tr),
+            CustomTextField(controller: _batchNumber, label: 'batch_number'.tr),
+          ],
           FormActionButtons(
             confirmLabel: widget.isNew ? 'add'.tr : 'save'.tr,
             onConfirm: _save,

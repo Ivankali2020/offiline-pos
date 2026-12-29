@@ -8,12 +8,14 @@ import 'package:abpos/controllers/supplier_controller.dart';
 import 'package:abpos/data/repositories/purchase_repository.dart';
 import 'package:abpos/data/translations.dart';
 import 'package:abpos/models/expense.dart';
+import 'package:abpos/models/purchase_product.dart';
 import 'package:abpos/pages/expense/expense_form.dart';
 import 'package:abpos/pages/manage/payment_form.dart';
 import 'package:abpos/pages/manage/payment_page.dart';
 import 'package:abpos/pages/order_return/order_return_form_page.dart';
 import 'package:abpos/pages/purchase/purchase_create_page.dart';
 import 'package:abpos/pages/purchase/purchase_detail_page.dart';
+import 'package:abpos/pages/purchase/purchase_line_form.dart';
 import 'package:abpos/services/language_service.dart';
 import 'package:abpos/theme/app_theme.dart';
 import 'package:abpos/widgets/app_list_tile.dart';
@@ -205,5 +207,49 @@ void main() {
 
     final returns = await tester.runAsync(() => db.query('order_returns'));
     expect(returns!.single['payment_id'], cash);
+  });
+
+  testWidgets('a purchase line asks for the batch only with batch stock', (
+    tester,
+  ) async {
+    final db = await _openShop(tester);
+    const PurchaseLine line = (
+      unit: null,
+      quantity: 1,
+      costPrice: 100,
+      sellPrice: 150,
+      expiredDate: '2020-01-31',
+      batchNumber: null,
+    );
+    PurchaseLine? result;
+    Future<void> open() async {
+      await _pump(tester, const Scaffold());
+      PurchaseLineForm.show(
+        Get.context!,
+        title: 'Tea',
+        line: line,
+        units: const [],
+      ).then((value) => result = value);
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(_field('batch_number'.tr), findsNothing);
+    await tester.tap(find.text('save'.tr));
+    await tester.pumpAndSettle();
+    expect(result, line);
+
+    await tester.runAsync(() async {
+      await db.update('settings', {'batch_stock_enabled': 1});
+      await Get.find<SettingsController>().loadSettings();
+    });
+    await open();
+    expect(find.text('2020-01-31'), findsOneWidget);
+    await tester.enterText(_field('batch_number'.tr), ' A12 ');
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.tap(find.text('save'.tr));
+    await tester.pumpAndSettle();
+    expect(result?.batchNumber, 'A12');
+    expect(result?.expiredDate, isNull);
   });
 }
