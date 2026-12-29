@@ -105,6 +105,33 @@ class OrderProduct {
     paidShare: paidShare,
   );
 
+  /// This line of a cart as one line of a sale, with the prices of the batches it
+  /// is taken from.
+  OrderProduct soldAt({
+    required double price,
+    required double buyPrice,
+    required int quantity,
+  }) => OrderProduct(
+    orderId: orderId,
+    productId: productId,
+    variantId: variantId,
+    attributes: attributes,
+    price: price,
+    discountPrice: price,
+    discount: discount,
+    quantity: quantity,
+    profit: (price - buyPrice) * quantity,
+    originalBuyPrice: buyPrice,
+    originalPrice: price,
+    totalRefundedAmount: totalRefundedAmount,
+    unitName: unitName,
+    conversionRate: conversionRate,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    productName: productName,
+    variantName: variantName,
+  );
+
   factory OrderProduct.fromMap(Map<String, Object?> map) {
     return OrderProduct(
       id: map['id'] as int?,

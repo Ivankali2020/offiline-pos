@@ -1,4 +1,6 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
+import 'package:abpos/models/stock_movement.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -32,26 +34,6 @@ class VariantRepository {
     return maps.map((map) => Variant.fromMap(map)).toList();
   }
 
-  Future<int> insert(Variant variant) async {
-    final db = await DBProvider.instance.database;
-    return await db.insert('variants', variant.toMap());
-  }
-
-  Future<int> update(Variant variant) async {
-    final db = await DBProvider.instance.database;
-    return await db.update(
-      'variants',
-      variant.toMap(),
-      where: 'id = ?',
-      whereArgs: [variant.id],
-    );
-  }
-
-  Future<int> delete(int id) async {
-    final db = await DBProvider.instance.database;
-    return await db.delete('variants', where: 'id = ?', whereArgs: [id]);
-  }
-
   /// Makes the stored variants of [productId] match [variants].
   ///
   /// Existing rows are updated in place so their ids stay valid for the orders
@@ -68,7 +50,9 @@ class VariantRepository {
         whereArgs: [productId],
       );
       final existing = rows.map(Variant.fromMap).toList();
-      final existingIds = existing.map((v) => v.id).toSet();
+      final existingById = {
+        for (final variant in existing) variant.id: variant,
+      };
       final keptIds = variants.map((v) => v.id).toSet();
       final removed = existing.where((v) => !keptIds.contains(v.id)).toList();
 
@@ -89,16 +73,32 @@ class VariantRepository {
           ..['product_id'] = productId
           ..['updated_at'] = now;
 
-        if (variant.id != null && existingIds.contains(variant.id)) {
-          await txn.update(
-            'variants',
-            data,
-            where: 'id = ?',
-            whereArgs: [variant.id],
+        final old = existingById[variant.id];
+        final int id;
+        if (old != null) {
+          id = old.id!;
+          await txn.update('variants', data, where: 'id = ?', whereArgs: [id]);
+          await StockRepository.updateBatchPrices(
+            txn,
+            (productId: productId, variantId: id),
+            buyPrice: variant.buyPrice == old.buyPrice
+                ? null
+                : variant.buyPrice,
+            sellPrice: variant.sellPrice == old.sellPrice
+                ? null
+                : variant.sellPrice,
           );
         } else {
-          await txn.insert('variants', {...data, 'created_at': now});
+          id = await txn.insert('variants', {...data, 'created_at': now});
         }
+        await StockRepository.recordSaved(
+          txn,
+          (productId: productId, variantId: id),
+          before: old?.stockQuantity ?? 0,
+          type: old == null
+              ? StockMovementType.opening
+              : StockMovementType.adjust,
+        );
       }
     });
   }

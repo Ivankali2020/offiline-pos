@@ -3,6 +3,7 @@ import 'package:abpos/data/local/db_provider.dart';
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
 import 'package:abpos/controllers/cart_controller.dart';
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/order_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/brand_controller.dart';
@@ -30,6 +31,7 @@ class AppBindings extends Bindings {
     Get.put(CartController(), permanent: true);
     Get.put(OrderController(), permanent: true);
     Get.put(SettingsController(), permanent: true);
+    Get.put(CashRegisterController(), permanent: true);
     Get.put(BrandController(), permanent: true);
     Get.put(CategoryController(), permanent: true);
     Get.put(AttributeController(), permanent: true);

@@ -57,15 +57,18 @@ class OrderReturnController extends GetxController {
     await AppRefreshService.refreshAll();
   }
 
+  /// [paymentId] is how the customer gets the money back.
   Future<OrderReturn> createReturn(
     Order order,
-    List<OrderReturnProduct> products,
-  ) async {
+    List<OrderReturnProduct> products, {
+    int? paymentId,
+  }) async {
     final result = await _repository.createOrderReturn(
       OrderReturn(
         invoiceNumber: 'RET-${order.invoiceNumber}',
         orderId: order.id!,
         sellerId: order.sellerId,
+        paymentId: paymentId,
       ),
       products,
     );

@@ -1,7 +1,10 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/cash_register_repository.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/purchase.dart';
 import 'package:abpos/models/purchase_payment.dart';
 import 'package:abpos/models/purchase_product.dart';
+import 'package:abpos/models/register_movement.dart';
 import 'package:sqflite/sqflite.dart';
 
 class PurchaseRepository {
@@ -76,6 +79,14 @@ class PurchaseRepository {
         itemMap['purchase_id'] = purchaseId;
         await txn.insert('purchase_products', itemMap);
       }
+      await CashRegisterRepository.record(
+        txn,
+        RegisterMovementType.purchase,
+        amount: -purchase.paidAmount,
+        paymentId: purchase.paymentId,
+        date: purchase.createdAt,
+        purchaseId: purchaseId,
+      );
       return purchaseId;
     });
   }
@@ -101,14 +112,24 @@ class PurchaseRepository {
   Future<void> addPayment(PurchasePayment payment) async {
     final db = await DBProvider.instance.database;
     await db.transaction((txn) async {
-      await txn.insert('purchase_payments', payment.toMap());
+      final id = await txn.insert('purchase_payments', payment.toMap());
       await _changePaid(txn, payment.purchaseId, payment.amount);
+      await CashRegisterRepository.record(
+        txn,
+        RegisterMovementType.purchase,
+        amount: -payment.amount,
+        paymentId: payment.paymentId,
+        date: payment.createdAt,
+        purchaseId: payment.purchaseId,
+        purchasePaymentId: id,
+      );
     });
   }
 
   Future<void> deletePayment(PurchasePayment payment) async {
     final db = await DBProvider.instance.database;
     await db.transaction((txn) async {
+      await CashRegisterRepository.remove(txn, purchasePaymentId: payment.id);
       final deleted = await txn.delete(
         'purchase_payments',
         where: 'id = ?',
@@ -176,14 +197,12 @@ class PurchaseRepository {
           '''
           UPDATE $table
           SET
-            stock_quantity = stock_quantity + ?,
             buy_price = COALESCE(NULLIF(?, 0), buy_price),
             sell_price = COALESCE(NULLIF(?, 0), sell_price),
             updated_at = ?
           WHERE id = ?
           ''',
           [
-            quantity,
             isBiggerUnit ? cost * bought / quantity : cost,
             isBiggerUnit ? 0 : row['sell_price'],
             now,
@@ -207,6 +226,15 @@ class PurchaseRepository {
             ],
           );
         }
+        // After the prices, because a new batch copies them.
+        await StockRepository.receive(
+          txn,
+          (productId: row['product_id'] as int, variantId: variantId),
+          quantity: quantity,
+          purchaseProductId: row['id'] as int,
+          expiredDate: row['expired_date'] as String?,
+          batchNumber: row['batch_number'] as String?,
+        );
       }
 
       await txn.update(

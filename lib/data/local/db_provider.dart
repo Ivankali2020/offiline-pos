@@ -191,6 +191,7 @@ class DBProvider {
       'name': 'Cash',
       'note': 'Local cash payment',
       'is_published': 1,
+      'is_cash': 1,
       'created_at': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });
@@ -231,7 +232,10 @@ class DBProvider {
     await _ensureExpiredDateColumns(_database!);
     await _ensurePaperSizeColumn(_database!);
     await _ensureUnits(_database!);
-    for (final script in createOrderIndexes) {
+    await _ensurePaymentMethods(_database!);
+    await _ensureCashRegisters(_database!);
+    await _ensureStockMovements(_database!);
+    for (final script in [...createOrderIndexes, ...createIndexes]) {
       await _database!.execute(script);
     }
     return _database!;
@@ -287,6 +291,70 @@ class DBProvider {
     );
     await _addColumn(db, 'purchase_products', 'purchase_unit_id', unit);
     await _addColumn(db, 'purchase_products', 'purchase_qty', 'INTEGER');
+  }
+
+  /// Marks the payment that every database starts with as the cash method, and
+  /// adds the payment method to refunds and supplier payments.
+  Future<void> _ensurePaymentMethods(Database db) async {
+    await _addColumn(db, 'payments', 'is_cash', 'INTEGER NOT NULL DEFAULT 0');
+    await db.execute('''
+      UPDATE payments SET is_cash = 1, name = 'Cash', is_published = 1
+      WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM payments WHERE is_cash = 1)
+    ''');
+
+    const payment = 'INTEGER REFERENCES payments(id)';
+    await _addColumn(db, 'order_returns', 'payment_id', payment);
+    await _addColumn(db, 'purchases', 'payment_id', payment);
+    await _addColumn(db, 'purchase_payments', 'payment_id', payment);
+  }
+
+  Future<void> _ensureCashRegisters(Database db) async {
+    await _addColumn(
+      db,
+      'settings',
+      'cash_register_enabled',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute(createCashRegisterTable);
+    await db.execute(createRegisterMovementTable);
+  }
+
+  Future<void> _ensureStockMovements(Database db) async {
+    await _addColumn(
+      db,
+      'settings',
+      'batch_stock_enabled',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _addColumn(db, 'purchase_products', 'batch_number', 'TEXT');
+    await _addColumn(db, 'purchase_products', 'expired_date', 'TEXT');
+    await db.execute(createProductBatchTable);
+    await db.execute(createProductBatchUnitTable);
+
+    final tables = await db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'stock_movements'",
+    );
+    if (tables.isNotEmpty) return;
+
+    // Only together with the table: the stock that is there is the first row of
+    // each product.
+    await db.transaction((txn) async {
+      await txn.execute(createStockMovementTable);
+      final now = DateTime.now().toIso8601String();
+      await txn.execute(
+        '''
+        INSERT INTO stock_movements
+          (product_id, variant_id, type, quantity, stock_after, created_at)
+        SELECT id, NULL, 'opening', stock_quantity, stock_quantity, ?
+        FROM products WHERE has_variant = 0 AND stock_quantity != 0
+        UNION ALL
+        SELECT product_id, id, 'opening', stock_quantity, stock_quantity, ?
+        FROM variants WHERE stock_quantity != 0
+        ''',
+        [now, now],
+      );
+    });
   }
 
   Future<void> _addColumn(

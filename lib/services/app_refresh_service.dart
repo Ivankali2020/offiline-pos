@@ -1,6 +1,7 @@
 import 'package:abpos/controllers/attribute_controller.dart';
 import 'package:abpos/controllers/brand_controller.dart';
 import 'package:abpos/controllers/cart_controller.dart';
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/category_controller.dart';
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/expense_category_controller.dart';
@@ -70,6 +71,9 @@ class AppRefreshService {
     }
     if (Get.isRegistered<SettingsController>()) {
       futures.add(Get.find<SettingsController>().loadSettings());
+    }
+    if (Get.isRegistered<CashRegisterController>()) {
+      futures.add(Get.find<CashRegisterController>().load());
     }
     if (Get.isRegistered<PrinterController>()) {
       futures.add(Get.find<PrinterController>().loadPrinters());

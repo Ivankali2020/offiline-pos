@@ -1,8 +1,11 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/cash_register_repository.dart';
 import 'package:abpos/data/repositories/paid_shares.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/order_return.dart';
 import 'package:abpos/models/order_return_product.dart';
 import 'package:abpos/models/refund_terms.dart';
+import 'package:abpos/models/register_movement.dart';
 import 'package:sqflite/sqflite.dart';
 
 class OrderReturnRepository {
@@ -144,10 +147,21 @@ class OrderReturnRepository {
       map['total_refund_amount'] = totalRefund;
       map['invoice_number'] = finalInvoiceNumber;
 
+      final orderRes = await txn.query('orders', where: 'id = ?', whereArgs: [orderReturn.orderId]);
+      final paymentId = orderReturn.paymentId ?? orderRes.firstOrNull?['payment_id'] as int?;
+      map['payment_id'] = paymentId;
+
       final id = await txn.insert('order_returns', map);
+      await CashRegisterRepository.record(
+        txn,
+        RegisterMovementType.refund,
+        amount: -totalRefund,
+        paymentId: paymentId,
+        orderId: orderReturn.orderId,
+        orderReturnId: id,
+      );
 
       // Adjust parent order totals: subtract total refund from order.total_price
-      final orderRes = await txn.query('orders', where: 'id = ?', whereArgs: [orderReturn.orderId]);
       if (orderRes.isNotEmpty) {
         final currentOrderTotal = (orderRes.first['total_price'] as num?)?.toDouble() ?? 0.0;
         final updatedOrderTotal = (currentOrderTotal - totalRefund) < 0 ? 0.0 : (currentOrderTotal - totalRefund);
@@ -204,13 +218,13 @@ class OrderReturnRepository {
            if (opResult.isNotEmpty) {
              final productId = opResult.first['product_id'] as int;
              final variantId = opResult.first['variant_id'] as int?;
-             final stock = _inStock(product.quantity, opResult.first);
-
-             if (variantId != null) {
-                await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity + ? WHERE id = ?', [stock, variantId]);
-             } else {
-                await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?', [stock, productId]);
-             }
+             await StockRepository.restock(
+               txn,
+               (productId: productId, variantId: variantId),
+               quantity: _inStock(product.quantity, opResult.first),
+               orderProductId: product.orderProductId,
+               orderReturnId: id,
+             );
            }
         }
       }
@@ -223,6 +237,7 @@ class OrderReturnRepository {
         totalRefundAmount: totalRefund,
         restockingDecision: orderReturn.restockingDecision,
         paymentSlip: orderReturn.paymentSlip,
+        paymentId: paymentId,
         createdAt: DateTime.parse(now),
         updatedAt: DateTime.parse(now),
         returnProducts: returnProducts,
@@ -233,6 +248,8 @@ class OrderReturnRepository {
   Future<void> deleteOrderReturn(int id) async {
     final db = await DBProvider.instance.database;
     await db.transaction((txn) async {
+      await CashRegisterRepository.remove(txn, orderReturnId: id);
+
       // Revert restocked products
       final returnProducts = await txn.query('order_return_products', where: 'order_return_id = ?', whereArgs: [id]);
       for (var rp in returnProducts) {
@@ -264,13 +281,13 @@ class OrderReturnRepository {
             if (opResult.isNotEmpty) {
               final productId = opResult.first['product_id'] as int;
               final variantId = opResult.first['variant_id'] as int?;
-              final stock = _inStock(rp['quantity'] as int, opResult.first);
-
-              if (variantId != null) {
-                 await txn.rawUpdate('UPDATE variants SET stock_quantity = stock_quantity - ? WHERE id = ?', [stock, variantId]);
-              } else {
-                 await txn.rawUpdate('UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?', [stock, productId]);
-              }
+              await StockRepository.undoRestock(
+                txn,
+                (productId: productId, variantId: variantId),
+                quantity: _inStock(rp['quantity'] as int, opResult.first),
+                orderProductId: rp['order_product_id'] as int,
+                orderReturnId: id,
+              );
             }
          }
       }

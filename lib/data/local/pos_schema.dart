@@ -19,8 +19,13 @@ const List<String> createTables = [
   createPurchaseTable,
   createPurchaseProductTable,
   createPurchasePaymentTable,
+  createProductBatchTable,
+  createProductBatchUnitTable,
+  createStockMovementTable,
   createExpenseCategoryTable,
   createExpenseTable,
+  createCashRegisterTable,
+  createRegisterMovementTable,
   createPrinterTable,
   createSettingsTable,
   createExportTable,
@@ -107,6 +112,7 @@ CREATE TABLE payments (
   name TEXT NOT NULL,
   note TEXT,
   is_published INTEGER NOT NULL DEFAULT 0,
+  is_cash INTEGER NOT NULL DEFAULT 0,
   created_at TEXT,
   updated_at TEXT
 );
@@ -264,10 +270,12 @@ CREATE TABLE order_returns (
   total_refund_amount REAL NOT NULL DEFAULT 0,
   restocking_decision TEXT,
   payment_slip TEXT,
+  payment_id INTEGER,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (order_id) REFERENCES orders(id),
-  FOREIGN KEY (seller_id) REFERENCES sellers(id)
+  FOREIGN KEY (seller_id) REFERENCES sellers(id),
+  FOREIGN KEY (payment_id) REFERENCES payments(id)
 );
 ''';
 
@@ -300,10 +308,12 @@ CREATE TABLE purchases (
   due_amount REAL NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'pending',
   note TEXT,
+  payment_id INTEGER,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (seller_id) REFERENCES sellers(id),
-  FOREIGN KEY (supplier_id) REFERENCES suppliers(id)
+  FOREIGN KEY (supplier_id) REFERENCES suppliers(id),
+  FOREIGN KEY (payment_id) REFERENCES payments(id)
 );
 ''';
 
@@ -319,6 +329,8 @@ CREATE TABLE purchase_products (
   total_cost REAL NOT NULL DEFAULT 0,
   purchase_unit_id INTEGER,
   purchase_qty INTEGER,
+  batch_number TEXT,
+  expired_date TEXT,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (purchase_id) REFERENCES purchases(id),
@@ -335,8 +347,10 @@ CREATE TABLE IF NOT EXISTS purchase_payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   purchase_id INTEGER NOT NULL,
   amount REAL NOT NULL DEFAULT 0,
+  payment_id INTEGER,
   created_at TEXT,
-  FOREIGN KEY (purchase_id) REFERENCES purchases(id)
+  FOREIGN KEY (purchase_id) REFERENCES purchases(id),
+  FOREIGN KEY (payment_id) REFERENCES payments(id)
 );
 ''';
 
@@ -390,6 +404,8 @@ CREATE TABLE settings (
   default_payment_id INTEGER,
   tax_rate REAL NOT NULL DEFAULT 0,
   paper_size INTEGER NOT NULL DEFAULT 80,
+  batch_stock_enabled INTEGER NOT NULL DEFAULT 0,
+  cash_register_enabled INTEGER NOT NULL DEFAULT 0,
   created_at TEXT,
   updated_at TEXT,
   FOREIGN KEY (seller_id) REFERENCES sellers(id),
@@ -471,3 +487,135 @@ CREATE TABLE product_attribute_values (
   FOREIGN KEY (attribute_value_id) REFERENCES attribute_values(id)
 );
 ''';
+
+/// The pieces of one purchase that have their own expiry date and prices, all
+/// counted in the base unit. Only used while `settings.batch_stock_enabled` is
+/// on. `purchase_product_id` is null for the stock from before, and for a batch
+/// that was added by hand.
+const String createProductBatchTable = '''
+CREATE TABLE IF NOT EXISTS product_batches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  variant_id INTEGER,
+  purchase_product_id INTEGER,
+  batch_number TEXT,
+  expired_date TEXT,
+  received_at TEXT NOT NULL,
+  quantity_in INTEGER NOT NULL,
+  quantity_left INTEGER NOT NULL,
+  buy_price REAL NOT NULL DEFAULT 0,
+  sell_price REAL NOT NULL DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  FOREIGN KEY (variant_id) REFERENCES variants(id) ON DELETE CASCADE,
+  FOREIGN KEY (purchase_product_id) REFERENCES purchase_products(id)
+);
+''';
+
+/// The prices of a batch in the units bigger than the base unit.
+const String createProductBatchUnitTable = '''
+CREATE TABLE IF NOT EXISTS product_batch_units (
+  batch_id INTEGER NOT NULL,
+  unit_id INTEGER NOT NULL,
+  selling_price REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (batch_id, unit_id),
+  FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE CASCADE,
+  FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE CASCADE
+);
+''';
+
+/// Every change of a stock number, in base units. `batch_id` is null while batch
+/// stock is off.
+const String createStockMovementTable = '''
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL,
+  variant_id INTEGER,
+  batch_id INTEGER,
+  type TEXT NOT NULL,
+  quantity INTEGER NOT NULL,
+  stock_after INTEGER NOT NULL,
+  order_product_id INTEGER,
+  order_return_id INTEGER,
+  purchase_product_id INTEGER,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  FOREIGN KEY (variant_id) REFERENCES variants(id) ON DELETE CASCADE,
+  FOREIGN KEY (batch_id) REFERENCES product_batches(id) ON DELETE SET NULL,
+  FOREIGN KEY (order_product_id) REFERENCES order_products(id),
+  FOREIGN KEY (order_return_id) REFERENCES order_returns(id) ON DELETE SET NULL,
+  FOREIGN KEY (purchase_product_id) REFERENCES purchase_products(id)
+);
+''';
+
+/// One opening of the cash register. It is open while `closed_at` is null.
+const String createCashRegisterTable = '''
+CREATE TABLE IF NOT EXISTS cash_registers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  opened_at TEXT NOT NULL,
+  opening_amount REAL NOT NULL,
+  opened_by TEXT,
+  closed_at TEXT,
+  expected_amount REAL,
+  counted_amount REAL,
+  kept_amount REAL,
+  closed_by TEXT,
+  note TEXT
+);
+''';
+
+/// Money that came in or went out while a register was open, with every payment
+/// method. Only the cash of them counts for the drawer.
+const String createRegisterMovementTable = '''
+CREATE TABLE IF NOT EXISTS register_movements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  register_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  payment_id INTEGER,
+  amount REAL NOT NULL,
+  note TEXT,
+  order_id INTEGER,
+  order_return_id INTEGER,
+  expanse_id INTEGER,
+  purchase_id INTEGER,
+  purchase_payment_id INTEGER,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (register_id) REFERENCES cash_registers(id),
+  FOREIGN KEY (payment_id) REFERENCES payments(id),
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (order_return_id) REFERENCES order_returns(id) ON DELETE SET NULL,
+  FOREIGN KEY (expanse_id) REFERENCES expanses(id) ON DELETE SET NULL,
+  FOREIGN KEY (purchase_id) REFERENCES purchases(id),
+  FOREIGN KEY (purchase_payment_id) REFERENCES purchase_payments(id) ON DELETE SET NULL
+);
+''';
+
+/// The indexes of the stock and of the cash register. The unique ones allow only
+/// one cash method and one open register.
+const List<String> createIndexes = [
+  '''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_cash
+  ON payments (is_cash) WHERE is_cash = 1;
+''',
+  '''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_registers_open
+  ON cash_registers ((closed_at IS NULL)) WHERE closed_at IS NULL;
+''',
+  '''
+CREATE INDEX IF NOT EXISTS idx_register_movements_register
+  ON register_movements (register_id, id);
+''',
+  '''
+CREATE INDEX IF NOT EXISTS idx_product_batches_stock
+  ON product_batches (product_id, variant_id) WHERE quantity_left > 0;
+''',
+  '''
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product
+  ON stock_movements (product_id, id);
+''',
+  '''
+CREATE INDEX IF NOT EXISTS idx_stock_movements_order_product
+  ON stock_movements (order_product_id) WHERE order_product_id IS NOT NULL;
+''',
+];

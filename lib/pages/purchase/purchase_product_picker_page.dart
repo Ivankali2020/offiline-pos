@@ -82,6 +82,8 @@ class _PurchaseProductPickerPageState extends State<PurchaseProductPickerPage> {
       quantity: 1,
       costPrice: cost * (unit?.conversionRate ?? 1),
       sellPrice: unit?.sellingPrice ?? variant?.sellPrice ?? product.sellPrice,
+      expiredDate: null,
+      batchNumber: null,
     );
   }
 

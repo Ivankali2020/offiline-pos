@@ -13,6 +13,12 @@ class Settings {
   final int? defaultPaymentId;
   final double taxRate;
   final ReceiptPaper paper;
+
+  /// Whether each purchase keeps its own expiry date and prices.
+  final bool batchStockEnabled;
+
+  /// Whether the cash register must be open to sell.
+  final bool cashRegisterEnabled;
   final String? createdAt;
   final String? updatedAt;
 
@@ -29,6 +35,8 @@ class Settings {
     this.defaultPaymentId,
     required this.taxRate,
     required this.paper,
+    this.batchStockEnabled = false,
+    this.cashRegisterEnabled = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -47,11 +55,14 @@ class Settings {
       defaultPaymentId: map['default_payment_id'] as int?,
       taxRate: (map['tax_rate'] as num).toDouble(),
       paper: ReceiptPaper.ofWidth(map['paper_size'] as int?),
+      batchStockEnabled: map['batch_stock_enabled'] == 1,
+      cashRegisterEnabled: map['cash_register_enabled'] == 1,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
     );
   }
 
+  /// Without the features, which are turned on and off on their own.
   Map<String, Object?> toMap() {
     return {
       'id': id,

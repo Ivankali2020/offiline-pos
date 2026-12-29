@@ -37,6 +37,18 @@ class ProductUnit {
   /// How many of this unit [stock] base units fill.
   int countIn(num stock) => (stock / conversionRate).floor();
 
+  ProductUnit withPrice(double sellingPrice) => ProductUnit(
+    id: id,
+    productId: productId,
+    unitId: unitId,
+    conversionRate: conversionRate,
+    sellingPrice: sellingPrice,
+    barcode: barcode,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    unitName: unitName,
+  );
+
   factory ProductUnit.fromMap(Map<String, Object?> map) {
     return ProductUnit(
       id: map['id'] as int?,

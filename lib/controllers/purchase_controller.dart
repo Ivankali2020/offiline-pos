@@ -116,10 +116,13 @@ class PurchaseController extends GetxController {
   Future<int?> findLastUnitId(int productId) =>
       _repository.findLastUnitId(productId);
 
+  /// [paymentId] is how the [paidAmount] was paid.
+  ///
   /// Saves a pending purchase. Stock and prices change in [completePurchase].
   Future<Purchase> createPurchase(
     List<PurchaseProduct> products, {
     required double paidAmount,
+    int? paymentId,
     int? supplierId,
     String? note,
   }) async {
@@ -135,6 +138,7 @@ class PurchaseController extends GetxController {
         dueAmount: max(0, total - paidAmount),
         status: 'pending',
         note: note,
+        paymentId: paidAmount > 0 ? paymentId : null,
         createdAt: now.toIso8601String(),
         updatedAt: now.toIso8601String(),
       ),

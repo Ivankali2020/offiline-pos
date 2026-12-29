@@ -8,6 +8,10 @@ class Purchase {
   final double dueAmount;
   final String status;
   final String? note;
+
+  /// How the amount was paid that was paid when the purchase was saved. Null when
+  /// nothing was, and for purchases from before this was saved.
+  final int? paymentId;
   final String? createdAt;
   final String? updatedAt;
 
@@ -25,6 +29,7 @@ class Purchase {
     required this.dueAmount,
     required this.status,
     this.note,
+    this.paymentId,
     this.createdAt,
     this.updatedAt,
     this.supplierName,
@@ -45,6 +50,7 @@ class Purchase {
       dueAmount: (map['due_amount'] as num).toDouble(),
       status: map['status'] as String,
       note: map['note'] as String?,
+      paymentId: map['payment_id'] as int?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
       supplierName: map['supplier_name'] as String?,
@@ -63,6 +69,7 @@ class Purchase {
       'due_amount': dueAmount,
       'status': status,
       'note': note,
+      'payment_id': paymentId,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };

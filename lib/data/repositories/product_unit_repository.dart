@@ -31,6 +31,14 @@ class ProductUnitRepository {
     final now = DateTime.now().toIso8601String();
 
     await db.transaction((txn) async {
+      final oldPrices = {
+        for (final row in await txn.query(
+          'product_units',
+          where: 'product_id = ?',
+          whereArgs: [productId],
+        ))
+          row['unit_id'] as int: (row['selling_price'] as num).toDouble(),
+      };
       await txn.delete(
         'product_units',
         where: 'product_id = ?',
@@ -43,6 +51,18 @@ class ProductUnitRepository {
           'created_at': unit.createdAt ?? now,
           'updated_at': now,
         });
+        // A changed price is for all batches with stock. A batch only lacks a
+        // price when it is older than the unit.
+        final isChanged = unit.sellingPrice != oldPrices[unit.unitId];
+        await txn.execute(
+          '''
+          INSERT OR ${isChanged ? 'REPLACE' : 'IGNORE'} INTO product_batch_units
+            (batch_id, unit_id, selling_price)
+          SELECT id, ?, ? FROM product_batches
+          WHERE product_id = ? AND variant_id IS NULL AND quantity_left > 0
+          ''',
+          [unit.unitId, unit.sellingPrice, productId],
+        );
       }
     });
   }

@@ -44,6 +44,8 @@ class PurchaseCartController extends GetxController {
     quantity: item.invoiceQuantity,
     costPrice: item.costPrice,
     sellPrice: item.sellPrice ?? 0,
+    expiredDate: item.expiredDate,
+    batchNumber: item.batchNumber,
   );
 
   /// Adds a product, or changes its line when it is already picked.
@@ -90,6 +92,8 @@ class PurchaseCartController extends GetxController {
       quantity: quantity,
       costPrice: line.costPrice,
       sellPrice: line.sellPrice,
+      expiredDate: line.expiredDate,
+      batchNumber: line.batchNumber,
     ));
   }
 
@@ -115,6 +119,8 @@ class PurchaseCartController extends GetxController {
       totalCost: line.costPrice * line.quantity,
       purchaseUnitId: unit?.unitId,
       purchaseQty: unit == null ? null : line.quantity,
+      batchNumber: line.batchNumber,
+      expiredDate: line.expiredDate,
       createdAt: now,
       updatedAt: now,
       productName: productName,

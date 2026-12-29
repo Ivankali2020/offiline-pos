@@ -90,7 +90,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   /// Makes sure the selected payment and account still exist.
   void _checkPayment() {
-    final payment = _selectedPayment ?? _payments.publishedPayments.firstOrNull;
+    final payment = _selectedPayment ?? _payments.cash;
     if (payment == null) return;
 
     final accounts = _payments.accountsForPayment(payment.id);
@@ -171,7 +171,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         taxPrice: _cart.taxAmount,
         givenAmount: _cart.receivedAmount.value,
         changeAmount: _cart.dueAmount < 0 ? -_cart.dueAmount : 0,
-        paymentId: _cart.selectedPaymentId.value,
+        paymentId: payment.id!,
         paymentAccountId: _cart.selectedPaymentAccountId.value,
         note: _cart.note.value,
         imagePath: _cart.paymentImagePath.value,

@@ -1,6 +1,8 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/product.dart';
 import 'package:abpos/models/product_attribute_selection.dart';
+import 'package:abpos/models/stock_movement.dart';
 
 class ProductRepository {
   static const String _productQuery = '''
@@ -20,17 +22,55 @@ class ProductRepository {
 
   Future<int> insert(Product product) async {
     final db = await DBProvider.instance.database;
-    return await db.insert('products', product.toMap());
+    return await db.transaction((txn) async {
+      final id = await txn.insert('products', product.toMap());
+      await StockRepository.recordSaved(
+        txn,
+        (productId: id, variantId: null),
+        before: 0,
+        type: StockMovementType.opening,
+      );
+      return id;
+    });
   }
 
   Future<int> update(Product product) async {
     final db = await DBProvider.instance.database;
-    return await db.update(
-      'products',
-      product.toMap(),
-      where: 'id = ?',
-      whereArgs: [product.id],
-    );
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'products',
+        where: 'id = ?',
+        whereArgs: [product.id],
+      );
+      if (rows.isEmpty) return 0;
+
+      final old = Product.fromMap(rows.single);
+      final changed = await txn.update(
+        'products',
+        product.toMap(),
+        where: 'id = ?',
+        whereArgs: [product.id],
+      );
+      final key = (productId: product.id!, variantId: null);
+      if (product.baseUnitId != old.baseUnitId) {
+        await StockRepository.closeBatches(txn, key);
+      }
+      await StockRepository.updateBatchPrices(
+        txn,
+        key,
+        buyPrice: product.buyPrice == old.buyPrice ? null : product.buyPrice,
+        sellPrice: product.sellPrice == old.sellPrice
+            ? null
+            : product.sellPrice,
+      );
+      await StockRepository.recordSaved(
+        txn,
+        key,
+        before: old.stockQuantity,
+        type: StockMovementType.adjust,
+      );
+      return changed;
+    });
   }
 
   Future<int> delete(int id) async {

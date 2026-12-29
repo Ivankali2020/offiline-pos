@@ -1,8 +1,13 @@
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/cash_register_repository.dart';
 import 'package:abpos/data/repositories/order_filter.dart';
 import 'package:abpos/data/repositories/paid_shares.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
+import 'package:abpos/models/register_movement.dart';
+import 'package:abpos/utils/batch_split.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// What an order contains, for showing it in a list.
 class OrderSummary {
@@ -187,32 +192,65 @@ class OrderRepository {
     return await db.insert('order_products', data);
   }
 
+  /// Saves a sale of the lines of a cart, takes them out of the stock and counts
+  /// the money in the open cash register.
+  ///
+  /// With batch stock a line that uses two prices becomes two sale lines. Throws
+  /// a [StockChangedException] when the batches no longer give the subtotal that
+  /// the customer was shown.
   Future<int> saveOrderWithProducts(
     Order order,
     List<OrderProduct> products,
   ) async {
     final db = await DBProvider.instance.database;
     return await db.transaction((txn) async {
+      final parts = await _splitLines(txn, order, products);
       final orderId = await txn.insert('orders', order.toMap());
-      for (final item in products) {
-        final itemMap = item.toMap();
-        itemMap['order_id'] = orderId;
-        await txn.insert('order_products', itemMap);
-
-        // Reduce stock quantity
-        if (item.variantId != null) {
-          await txn.rawUpdate(
-            'UPDATE variants SET stock_quantity = MAX(0, stock_quantity - ?) WHERE id = ?',
-            [item.baseQuantity, item.variantId],
-          );
-        } else {
-          await txn.rawUpdate(
-            'UPDATE products SET stock_quantity = MAX(0, stock_quantity - ?) WHERE id = ?',
-            [item.baseQuantity, item.productId],
-          );
-        }
+      for (final (:line, :takes) in parts) {
+        final lineId = await txn.insert('order_products', {
+          ...line.toMap(),
+          'order_id': orderId,
+        });
+        await StockRepository.sell(
+          txn,
+          (productId: line.productId, variantId: line.variantId),
+          quantity: line.baseQuantity,
+          takes: takes,
+          orderProductId: lineId,
+        );
       }
+      await CashRegisterRepository.record(
+        txn,
+        RegisterMovementType.sale,
+        amount: order.totalPrice,
+        paymentId: order.paymentId,
+        date: order.createdAt,
+        orderId: orderId,
+      );
       return orderId;
     });
+  }
+
+  static Future<List<SoldPart>> _splitLines(
+    Transaction txn,
+    Order order,
+    List<OrderProduct> products,
+  ) async {
+    if (!await StockRepository.usesBatches(txn)) {
+      return [for (final line in products) (line: line, takes: const {})];
+    }
+
+    final batches = await StockRepository.findBatchesIn(txn);
+    final split = splitByBatch(
+      products,
+      (productId, variantId) => batches.where(
+        (batch) => batch.productId == productId && batch.variantId == variantId,
+      ),
+      today: DateTime.now(),
+    );
+    if (!split.isComplete || (split.total - order.subTotal).abs() > 0.01) {
+      throw const StockChangedException();
+    }
+    return split.parts.expand((parts) => parts).toList();
   }
 }

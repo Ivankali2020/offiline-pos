@@ -84,6 +84,8 @@ class _PurchaseLineFormState extends State<PurchaseLineForm> {
       quantity: int.parse(_quantity.text.trim()),
       costPrice: double.parse(_costPrice.text.trim()),
       sellPrice: double.parse(_sellPrice.text.trim()),
+      expiredDate: widget.line.expiredDate,
+      batchNumber: widget.line.batchNumber,
     ));
   }
 

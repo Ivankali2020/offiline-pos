@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:abpos/data/local/db_provider.dart';
+import 'package:abpos/data/repositories/stock_repository.dart';
 import 'package:abpos/models/import_log.dart';
+import 'package:abpos/models/stock_movement.dart';
 import 'package:path/path.dart';
 
 /// Handles all CSV parsing and database insertion for each import type.
@@ -338,13 +340,33 @@ class CsvImportRepository {
             where: 'id = ?',
             whereArgs: [existingId],
           );
+          final key = (productId: existingId, variantId: null);
+          final old = existing.first;
+          await StockRepository.updateBatchPrices(
+            txn,
+            key,
+            buyPrice: old['buy_price'] == buyPrice ? null : buyPrice,
+            sellPrice: old['sell_price'] == sellPrice ? null : sellPrice,
+          );
+          await StockRepository.recordSaved(
+            txn,
+            key,
+            before: old['stock_quantity'] as int,
+            type: StockMovementType.csvImport,
+          );
           updated++;
         } else {
-          await txn.insert('products', {
+          final id = await txn.insert('products', {
             ...data,
             'supplier_id': null,
             'created_at': now,
           });
+          await StockRepository.recordSaved(
+            txn,
+            (productId: id, variantId: null),
+            before: 0,
+            type: StockMovementType.csvImport,
+          );
           inserted++;
         }
       }

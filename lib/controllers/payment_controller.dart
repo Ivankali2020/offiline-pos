@@ -1,7 +1,6 @@
 import 'package:abpos/data/repositories/payment_repository.dart';
 import 'package:abpos/models/payment.dart';
 import 'package:abpos/models/payment_account.dart';
-import 'package:abpos/utils/formatters.dart';
 import 'package:get/get.dart';
 
 class PaymentController extends GetxController {
@@ -46,9 +45,12 @@ class PaymentController extends GetxController {
   List<Payment> get publishedPayments =>
       payments.where((payment) => payment.isPublished).toList();
 
+  /// The money in the drawer.
+  Payment? get cash => payments.firstWhereOrNull((payment) => payment.isCash);
+
   String paymentName(int? id) {
     final payment = payments.firstWhereOrNull((payment) => payment.id == id);
-    return textOr(payment?.name, 'unknown'.tr);
+    return payment?.label ?? 'unknown'.tr;
   }
 
   List<PaymentAccount> accountsForPayment(int? paymentId) {

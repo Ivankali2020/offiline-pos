@@ -3,6 +3,7 @@ import 'package:abpos/data/repositories/order_repository.dart';
 import 'package:abpos/models/order.dart';
 import 'package:abpos/models/order_product.dart';
 
+import 'package:abpos/controllers/cash_register_controller.dart';
 import 'package:abpos/controllers/dashboard_controller.dart';
 import 'package:abpos/controllers/order_list_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
@@ -32,6 +33,9 @@ class OrderController extends OrderListController {
 
     if (Get.isRegistered<ProductController>()) {
       Get.find<ProductController>().loadProducts();
+    }
+    if (Get.isRegistered<CashRegisterController>()) {
+      Get.find<CashRegisterController>().load();
     }
 
     return Order(
@@ -68,7 +72,7 @@ class OrderController extends OrderListController {
     required double taxPrice,
     required double givenAmount,
     required double changeAmount,
-    int? paymentId,
+    required int paymentId,
     int? paymentAccountId,
     String? note,
     String? imagePath,
@@ -84,7 +88,7 @@ class OrderController extends OrderListController {
       subTotal: subTotal,
       deliveryFees: deliveryFees,
       totalPrice: totalPrice,
-      paymentId: paymentId ?? 1,
+      paymentId: paymentId,
       paymentAccountId: paymentAccountId,
       tax: tax,
       taxPrice: taxPrice,

@@ -5,6 +5,7 @@ import 'package:abpos/models/product_unit.dart';
 import 'package:abpos/models/variant.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/product_controller.dart';
+import 'package:abpos/utils/batch_split.dart';
 
 class CartController extends GetxController {
   final RxList<OrderProduct> items = <OrderProduct>[].obs;
@@ -22,7 +23,9 @@ class CartController extends GetxController {
   final RxBool isPercentageDiscount = false.obs;
   final RxDouble deliveryFees = 0.0.obs;
   final RxDouble receivedAmount = 0.0.obs;
-  final RxInt selectedPaymentId = 1.obs;
+
+  /// Null until the checkout selects the first one.
+  final RxnInt selectedPaymentId = RxnInt();
   final RxnInt selectedPaymentAccountId = RxnInt();
   final RxnString paymentImagePath = RxnString();
 
@@ -120,7 +123,7 @@ class CartController extends GetxController {
     isPercentageDiscount.value = false;
     deliveryFees.value = 0.0;
     receivedAmount.value = 0.0;
-    selectedPaymentId.value = 1;
+    selectedPaymentId.value = null;
     selectedPaymentAccountId.value = null;
     paymentImagePath.value = null;
     saleDate.value = null;
@@ -139,9 +142,30 @@ class CartController extends GetxController {
     paymentImagePath.value = path;
   }
 
+  /// What each of the [items] is sold as: one line for each price. With batch
+  /// stock a line can take from two batches with different prices.
+  List<List<OrderProduct>> get saleLines {
+    final products = Get.find<ProductController>();
+    if (!products.usesBatches) {
+      return [
+        for (final item in items) [item],
+      ];
+    }
+
+    final split = splitByBatch(
+      items,
+      products.batchesOf,
+      today: DateTime.now(),
+    );
+    return [
+      for (final parts in split.parts) [for (final part in parts) part.line],
+    ];
+  }
+
   // Calculations
-  double get subTotal =>
-      items.fold<double>(0, (sum, item) => sum + item.price * item.quantity);
+  double get subTotal => saleLines
+      .expand((lines) => lines)
+      .fold(0, (sum, line) => sum + line.price * line.quantity);
 
   double get discountAmount {
     if (isPercentageDiscount.value) {
