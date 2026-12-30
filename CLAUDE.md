@@ -21,6 +21,13 @@ Android builds need Java 21. Release builds are signed from `android/key.propert
 
 **Every push to `main` ships a release.** `.github/workflows/release.yml` builds the APKs and publishes GitHub Release `v1.0.<run_number>`, which installed apps then offer as an update. The version comes from the run number, not from `pubspec.yaml`. The workflow does not run analyze or tests.
 
+## After every UI or flow change
+
+Do both as part of the same change, before calling it done:
+
+1. **Update the user guide.** Change the chapter in `guide/` (Burmese, short steps) that describes the page or flow, and `README.md` if a chapter or section is added, renamed or removed. If a screenshot no longer matches, retake it, or tell the user which ones are out of date when no phone is connected. Change the `…guide_` texts of the info pages too when a rule changes.
+2. **Update the release notes.** They are the `body:` of the "Create GitHub Release" step in `.github/workflows/release.yml`, and installed apps show them on `UpdatePage` as plain text. Write short `- ` lines in simple Burmese about what the shop will notice: no Markdown, file names or code words. List everything since the last push to `main`: add to notes that are not pushed yet, and replace those that are (`git diff origin/main -- .github/workflows/release.yml`).
+
 ## Architecture
 
 The layers are `pages/` → `controllers/` (GetX) → `data/repositories/` → `DBProvider.instance` (sqflite). Models are immutable classes with hand-written `fromMap`/`toMap`; there is no code generation. They have no `copyWith`, so an update rebuilds the whole object, and a new field must be added at each place that does so.
