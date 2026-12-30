@@ -79,5 +79,7 @@ jobs:
           artifacts: "build/app/outputs/flutter-apk/*.apk"
           tag: "v1.0.${{ github.run_number }}"
           name: "Release v1.0.${{ github.run_number }}"
-          body: "Automated release build from main branch."
+          # Shown in the app on the update page. Rules: CLAUDE.md, "After every UI or flow change".
+          body: |
+            - "နောက်ထပ်" စာမျက်နှာ အောက်ဆုံးတွင် ဖန်တီးသူ၏ ဝဘ်ဆိုက်၊ ဖုန်းနံပါတ်နှင့် Telegram အကောင့် ထည့်ထားသည်။
           token: ${{ secrets.GITHUB_TOKEN }}

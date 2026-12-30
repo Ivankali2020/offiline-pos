@@ -2,6 +2,7 @@ import 'package:abpos/controllers/sample_data_controller.dart';
 import 'package:abpos/controllers/settings_controller.dart';
 import 'package:abpos/controllers/update_controller.dart';
 import 'package:abpos/data/sample/sample_data_service.dart';
+import 'package:abpos/pages/more/developer_credit.dart';
 import 'package:abpos/pages/more/sample_shop_sheet.dart';
 import 'package:abpos/routes/app_routes.dart';
 import 'package:abpos/theme/app_theme.dart';
@@ -97,6 +98,7 @@ class MorePage extends StatelessWidget {
           ],
         ),
       ),
+      const DeveloperCredit(),
     ];
 
     return AppPage(
